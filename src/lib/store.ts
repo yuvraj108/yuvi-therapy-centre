@@ -4,8 +4,8 @@
 import { useSyncExternalStore } from 'react'
 import { SEED_CREDS, hashPassword, type Cred } from './creds.ts'
 import { defaultPerms, makeCategories, makeSettings, makeTemplates, seed } from './seed.ts'
-import { NOW, TODAY, addDays, addMonths, fmt, monthStart, quarterStart } from './date.ts'
-import { daysUntil, needsNotes, noOutcome, reportName, reportsDue } from './logic.ts'
+import { NOW, TODAY, addDays, addMonths, fmt, monthStart, quarterStart, weekStart } from './date.ts'
+import { daysUntil, needsNotes, noOutcome, reportName, reportsDue, weekDue } from './logic.ts'
 import type { Audit, Centre, Coll, DB, Permissions, Session, Settings, User } from './types.ts'
 
 export interface State { v?: number; db: DB; perms: Record<string, Permissions>; read: string[]; userId: string | null; centreId: string; drafts: Record<string, unknown>; recent: string[]; creds: Record<string, Cred>; locks: Record<string, { n: number; at: number }>; asks: string[] }
@@ -133,8 +133,16 @@ function buildNotices(db: DB, user: User, isAdmin: boolean, can: (p: Perm) => bo
   for (const s of mine.filter(needsNotes).reverse()) { const late = s.date < addDays(TODAY, -1); add({ id: 'n-' + s.id, group: late ? 'Urgent' : 'Due soon', kind: 'Missing notes', title: `Session notes missing for ${nm(s.childId)}`, detail: `${fmt(s.date)}, ${db.therapists.find(t => t.id === s.therapistId)?.name}`, to: `session-notes--${s.id}` }) }
   for (const s of mine.filter(noOutcome).filter(s => s.date > addDays(TODAY, -21))) add({ id: 'o-' + s.id, group: 'Urgent', kind: 'Outcome missing', title: `No attendance recorded for ${nm(s.childId)}`, detail: fmt(s.date), to: `session--${s.id}` })
   for (const a of db.assessments) if (a.status !== 'completed' && own(a.therapistId)) { const d = daysUntil(a.due); add({ id: 'a-' + a.id, group: d < 0 ? 'Urgent' : 'Due soon', kind: a.label.startsWith('Re') ? 'Reassessment' : 'Assessment', title: `${a.label} due for ${nm(a.childId)}`, detail: d < 0 ? `Was due ${fmt(a.due)}` : `Due ${fmt(a.due)}`, to: `assessment-run--${a.id}` }) }
+  // Daily reports go in once a week, so they get one line for each therapist and week.
+  const weeks = new Map<string, { t: string; w: string; draft: number; sent: number }>()
+  for (const r of db.reports) if (r.type === 'daily') { const w = weekStart(r.start), k = r.therapistId + w, x = weeks.get(k) ?? { t: r.therapistId, w, draft: 0, sent: 0 }; if (r.status === 'draft') x.draft++; if (r.status === 'submitted' || r.status === 'under review') x.sent++; weeks.set(k, x) }
+  for (const [k, x] of weeks) {
+    const due = weekDue(x.w), name = db.therapists.find(t => t.id === x.t)?.name
+    if (x.draft && x.t === user.therapistId) add({ id: `w-${k}`, group: 'Due soon', kind: 'Weekly submit', title: `${x.draft} daily report${x.draft > 1 ? 's' : ''} to submit`, detail: `${due < TODAY ? 'Were due' : 'Due'} ${fmt(due)}`, to: 'report-history' })
+    if (x.sent && can('approve') && x.t !== user.therapistId) add({ id: `y-${k}-${x.sent}`, group: 'Due soon', kind: 'Approval', title: `${x.sent} daily report${x.sent > 1 ? 's' : ''} from ${name} to review`, detail: `Week of ${fmt(x.w)}`, to: 'report-history' })
+  }
   for (const r of db.reports) {
-    if ((r.status === 'submitted' || r.status === 'under review') && can('approve')) add({ id: `r-${r.id}-${r.version}`, group: 'Due soon', kind: 'Approval', title: `Report waiting for review: ${nm(r.childId)}`, detail: reportName(r), to: `report-approval--${r.id}` })
+    if (r.type !== 'daily' && (r.status === 'submitted' || r.status === 'under review') && can('approve')) add({ id: `r-${r.id}-${r.version}`, group: 'Due soon', kind: 'Approval', title: `Report waiting for review: ${nm(r.childId)}`, detail: reportName(r), to: `report-approval--${r.id}` })
     if (r.status === 'needs revision' && own(r.therapistId)) add({ id: `v-${r.id}-${r.version}`, group: 'Urgent', kind: 'Revision', title: `Report returned for ${nm(r.childId)}`, detail: r.comments.at(-1)?.text ?? 'Changes requested', to: `report-approval--${r.id}` })
     if (r.status === 'approved') add({ id: `p-${r.id}-${r.version}`, group: 'Informational', kind: 'Approved', title: `Report approved for ${nm(r.childId)}`, detail: reportName(r), to: `report--${r.id}` })
   }

@@ -3,7 +3,7 @@ import { AGES, BODIES } from './people.ts'
 import { goalTrend } from './logic.ts'
 import type { Profile, Activity, Assessment, Assignment, Audit, Category, Child, DB, DocFile, Goal, Permissions, Question, Report, Section, Session, Settings, Template, Therapist, User, FamilyReport, PartKey, ProfilePart } from './types.ts'
 import { TODAY, addDays, addMonths, diffDays, dow, fmt, monthEnd, monthStart, quarterStart, weekStart } from './date.ts'
-import { SECTIONS, buildReport, isPast } from './logic.ts'
+import { SECTIONS, buildReport, dailyDraft, documented, isPast } from './logic.ts'
 
 function rng(seed: number) { let a = seed; const f = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }; return f }
 const C = 'YC1'
@@ -336,6 +336,11 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
   for (const c of [...children].sort((a, b) => b.enrolled.localeCompare(a.enrolled)).slice(0, 8)) au.push({ at: c.enrolled + 'T11:00', by: 'Leela Ramanathan', type: 'consent', text: `Recorded care and data consent for ${c.name}`, ref: `child--${c.id}--family` })
   au.push({ at: '2026-12-11T14:20', by: 'Rohan Iyer', type: 'document', text: 'Viewed Hearing test summary for Aarav Deshmukh', ref: 'child-documents--C001' }, { at: '2026-12-10T12:05', by: 'Leela Ramanathan', type: 'export', text: 'Exported children directory (46 records)' }, { at: '2026-12-09T09:48', by: 'Leela Ramanathan', type: 'access', text: 'Turned off document downloads for Arvind Nair', ref: 'permissions--T08' })
   db.audit = au.sort((a, b) => b.at.localeCompare(a.at)).map((x, i) => ({ ...x, id: `L${i}`, centreId: C }))
+  // Daily drafts for every therapist: their last four working days with submitted notes, today included.
+  for (const t of therapists) {
+    const l = sessions.filter(s => s.therapistId === t.id && documented(s)), days = [...new Set(l.map(s => s.date))].sort().slice(-4)
+    for (const s of l) if (days.includes(s.date)) { const r = dailyDraft(db, s, `R${String(rn + 1).padStart(3, '0')}`, settings[0].reportSections); if (r) { rn++; db.reports.push(r) } }
+  }
   return { db, perms }
 }
 

@@ -16,6 +16,8 @@ const clash = db.sessions.filter(s => live(s) && s.date >= TODAY && conflictsFor
 let wk = true, mo = true
 for (const c of db.children) { const l = db.sessions.filter(s => s.childId === c.id); for (const [a, b] of monthsIn('2026-07-01', '2026-12-31')) { const m = summarise(l, a, b).att.completed; if (weeksIn(a, b).reduce((n, [x, y]) => n + summarise(l, x, y).att.completed, 0) !== m) wk = false } if (monthsIn('2026-10-01', '2026-12-31').reduce((n, [a, b]) => n + summarise(l, a, b).att.completed, 0) !== summarise(l, '2026-10-01', '2026-12-31').att.completed) mo = false }
 ok('weekly totals add up to monthly', wk); ok('monthly totals add up to quarterly', mo)
+ok('every therapist has four days of daily drafts', db.therapists.every(t => new Set(db.reports.filter(r => r.type === 'daily' && r.status === 'draft' && r.therapistId === t.id).map(r => r.start)).size === 4))
+ok('no daily report without submitted notes', db.reports.filter(r => r.type === 'daily').every(r => db.sessions.some(s => s.childId === r.childId && s.date === r.start && s.therapistId === r.therapistId && documented(s))))
 ok('reports build for all children', db.reports.every(r => buildReport(db, { ...r }).sections.length >= 11))
 const count = (f: (x: string) => boolean, l: string[]) => l.filter(f).length
 const tr = db.goals.map(g => goalTrend(db.sessions.filter(s => s.childId === g.childId), g))

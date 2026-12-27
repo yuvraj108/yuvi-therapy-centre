@@ -110,6 +110,14 @@ export function reportsDue(db: Pick<DB, 'children' | 'reports'>): Due[] {
   return out.sort((a, b) => a.due.localeCompare(b.due))
 }
 
+/** Daily reports stay drafts and are submitted together. The week closes on Saturday. */
+export const weekDue = (d: string) => addDays(weekStart(d), 5)
+/** The draft daily report for one documented session, or null when there is one already. */
+export function dailyDraft(db: Pick<DB, 'reports' | 'therapists'>, s: Session, id: string, sections: string[]): Report | null {
+  if (!documented(s) || db.reports.some(r => r.type === 'daily' && r.childId === s.childId && r.start === s.date && r.therapistId === s.therapistId && r.catIds.includes(s.catId))) return null
+  return { id, centreId: s.centreId, childId: s.childId, type: 'daily', start: s.date, end: s.date, catIds: [s.catId], therapistId: s.therapistId, sections, narratives: {}, status: 'draft', version: 1, created: s.date, createdBy: db.therapists.find(t => t.id === s.therapistId)?.name ?? '', comments: [], versions: [] }
+}
+
 /* Report documents */
 export const SECTIONS: [string, string][] = [['profile', 'Child profile'], ['period', 'Reporting period'], ['baseline', 'Assessment baseline'], ['goals', 'Therapy goals'], ['sessions', 'Session summaries'], ['progress', 'Progress'], ['observations', 'Therapist observations'], ['improve', 'Areas of improvement'], ['support', 'Areas requiring support'], ['recommend', 'Recommendations'], ['next', 'Next-quarter plan'], ['people', 'Assessor and reviewer']]
 const V = '#6356C7', P = '#B8C0FF'
