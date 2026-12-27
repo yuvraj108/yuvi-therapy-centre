@@ -1,6 +1,6 @@
 # YUVi therapy centre
 
-**Live demo: https://claude.ai/artifact/TtC7toLzX6G9K1CESfukR7** (sign-in needed; all people are made up)
+**Live demo: https://yuvraj108.github.io/yuvi-therapy-centre/** (sign-in needed; all people are made up)
 
 A clickable prototype of a therapy centre management system: 55 screens, sample data for 46 children and 10 therapists.
 
@@ -42,7 +42,7 @@ The report text is English only. The font covers Latin letters, so Hindi and Mar
 
 ## Publish
 
-`npm run publish:demo` builds the whole app into one file, `docs/index.html`. GitHub Pages can serve it: choose the `main` branch and the `/docs` folder in the repository settings. Pages is not turned on yet.
+`npm run publish:demo` builds the whole app into one file, `docs/index.html`. Commit and push it, and the workflow in `.github/workflows` puts it on GitHub Pages as the home page.
 
 ## Tests
 

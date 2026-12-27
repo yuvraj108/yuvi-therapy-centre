@@ -35,6 +35,8 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      - name: Use the built demo as the home page
+        run: sudo cp docs/index.html _site/index.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 
