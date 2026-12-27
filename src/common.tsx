@@ -1,13 +1,13 @@
 // Pieces shared by several modules: lookups, tags, child header, scheduling dialog, file saving.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { CalendarPlus, FilePlus2, Lock, Pencil, Play, ShieldX, X } from 'lucide-react'
-import { Avatar, Badge, Button, Card, Chips, Dot, Empty, Field, Input, Modal, Note, Page, Select, Tabs, cx, toast } from './ui/kit'
+import { CalendarPlus, Eye, FilePlus2, Lock, Pencil, Play, ShieldX, X } from 'lucide-react'
+import { Avatar, Badge, Button, Card, Chips, Dot, Empty, Field, Input, Modal, Note, Page, Select, cx, toast } from './ui/kit'
 import { currentApp, get, log, newId, patch, put, useApp, type Perm } from './lib/store'
 import { save } from './lib/export'
 import { DAYS, TODAY, addDays, age, dow, fmt, fmtDay, mins, time12, toTime } from './lib/date'
 import { conflictsFor } from './lib/logic'
 import type { Child, Session } from './lib/types'
-import { A, swap } from './router'
+import { A } from './router'
 
 export const useLook = () => { const { db } = useApp(); return useMemo(() => {
   const m = <T extends { id: string }>(l: T[]) => new Map(l.map(x => [x.id, x])), th = m(db.therapists), ch = m(db.children), ca = m(db.categories), go_ = m(db.goals), tp = m(db.templates)
@@ -26,17 +26,15 @@ export const Missing = ({ what }: { what: string }) => <Page title={`${what} not
 export const Need = ({ p, children }: { p: Perm; children: ReactNode }) => useApp().can(p) ? <>{children}</> : <Denied />
 
 /* Child header and tabs, shared by every page about one child */
-export const CHILD_TABS: [string, string][] = [['overview', 'Overview'], ['assessments', 'Assessments'], ['goals', 'Goals'], ['sessions', 'Sessions'], ['progress', 'Progress'], ['reports', 'Reports'], ['documents', 'Documents'], ['family', 'Family']]
 export const childCrumbs = (c: Child, last?: string): [string, string?][] => { const a = currentApp()!; return [[a.isAdmin ? 'Children' : 'My children', a.isAdmin ? 'children' : 'my-children'], [c.name, last ? `child--${c.id}` : undefined], ...(last ? [[last] as [string]] : [])] }
-export function ChildHead({ c, tab }: { c: Child; tab?: string }) {
+export function ChildHead({ c }: { c: Child }) {
   const app = useApp(), L = useLook(), team = app.db.assignments.filter(a => a.childId === c.id && a.active), next = app.mine.find(s => s.childId === c.id && s.status === 'scheduled' && s.date === TODAY && app.user.therapistId), [sch, setSch] = useState(false)
   return <Card pad={false} className="overflow-hidden">
     <div className="flex flex-wrap items-center gap-4 bg-lavender/18 p-5"><Avatar name={c.name} src={c.photo} size={64} />
       <div className="min-w-0 flex-1 basis-64"><div className="flex flex-wrap items-center gap-2"><h1 className="text-[22px] leading-tight font-semibold tracking-tight">{c.name}</h1><Badge>{c.status}</Badge></div><div className="mt-0.5 text-soft">{c.id} · {age(c.dob)} years · Enrolled {fmt(c.enrolled)}</div>
         <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">{team.map(a => <A key={a.id} to={app.isAdmin ? `therapist--${a.therapistId}` : `child-team--${c.id}`} className="inline-flex items-center gap-1.5 hover:text-brand hover:underline"><Dot color={L.cat(a.catId)?.color ?? '#94A3B8'} />{L.th(a.therapistId)}{a.primary && <span className="text-[13px] text-soft">(primary)</span>}</A>)}{!team.length && <span className="text-soft">No therapist assigned</span>}</div></div>
-      <div className="flex flex-wrap gap-2">{next ? <Button v="primary" icon={Play} to={`session--${next.id}`}>Start {time12(next.start)} session</Button> : c.status === 'active' && (!app.isAdmin || app.can('schedule')) && <Button v="primary" icon={CalendarPlus} onClick={() => setSch(true)}>Schedule</Button>}{app.can('contribute') && <Button icon={FilePlus2} to={`report-new--${c.id}`}>Report</Button>}{app.isAdmin && app.can('team') && <Button icon={Pencil} to={`child-edit--${c.id}`}>Edit</Button>}</div>
+      <div className="flex flex-wrap gap-2">{next ? <Button v="primary" icon={Play} to={`session--${next.id}`}>Start {time12(next.start)} session</Button> : c.status === 'active' && (!app.isAdmin || app.can('schedule')) && <Button v="primary" icon={CalendarPlus} onClick={() => setSch(true)}>Schedule</Button>}{app.can('records') && app.can('contribute') && <Button icon={Eye} to={`parent-view--${c.id}`}>Show to parents</Button>}{app.can('contribute') && <Button icon={FilePlus2} to={`report-new--${c.id}`}>Report</Button>}{app.isAdmin && app.can('team') && <Button icon={Pencil} to={`child-edit--${c.id}`}>Edit</Button>}</div>
     </div>
-    <div className="px-3"><Tabs tabs={app.can('records') ? CHILD_TABS : CHILD_TABS.filter(t => t[0] === 'sessions' || t[0] === 'family')} at={tab ?? ''} set={k => swap(`child--${c.id}${k === 'overview' ? '' : '--' + k}`)} /></div>
     {sch && <ScheduleModal init={{ childId: c.id }} onClose={() => setSch(false)} />}
   </Card>
 }

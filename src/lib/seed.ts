@@ -1,6 +1,7 @@
 // Fictional sample centre. Deterministic: the same data is generated on every load.
 import { AGES, BODIES } from './people.ts'
-import type { Profile, Activity, Assessment, Assignment, Audit, Category, Child, DB, DocFile, Goal, Permissions, Question, Report, Section, Session, Settings, Template, Therapist, User, FamilyReport } from './types.ts'
+import { goalTrend } from './logic.ts'
+import type { Profile, Activity, Assessment, Assignment, Audit, Category, Child, DB, DocFile, Goal, Permissions, Question, Report, Section, Session, Settings, Template, Therapist, User, FamilyReport, PartKey, ProfilePart } from './types.ts'
 import { TODAY, addDays, addMonths, diffDays, dow, fmt, monthEnd, monthStart, quarterStart, weekStart } from './date.ts'
 import { SECTIONS, buildReport, isPast } from './logic.ts'
 
@@ -22,12 +23,12 @@ export const makeSettings = (id: string): Settings => ({
   levels: LEVELS, reportSections: SECTIONS.map(s => s[0]), reportHeader: '', signature: 'Signed by the lead therapist and centre administrator', reportLanguage: 'English', defaultReport: 'quarterly',
   notify: { 'Appointment reminders': { app: true, email: true, lead: 1 }, 'Missing documentation': { app: true, email: true, lead: 1 }, 'Assessment reminders': { app: true, email: false, lead: 7 }, 'Quarterly report due': { app: true, email: true, lead: 14 }, 'Approval requests': { app: true, email: false, lead: 0 }, 'Therapist invitations': { app: true, email: false, lead: 3 } },
 })
-export const defaultPerms = (): Permissions => ({ allChildren: false, assess: true, document: true, goals: true, contribute: true, approve: false, analytics: true, download: true, records: true, schedule: false, team: false, staff: false })
+export const defaultPerms = (): Permissions => ({ allChildren: false, assess: true, document: true, goals: true, contribute: true, approve: false, analytics: true, download: true, records: true, schedule: false, team: false, staff: false, childProfile: true })
 /** Starting switches for an office login. One login type covers three jobs; the switches make the difference. */
 export const JOBS: Record<string, { note: string; perms: Permissions }> = {
-  'Program manager': { note: 'Runs the calendar, care teams and staff logins, and approves reports', perms: { allChildren: true, assess: false, document: false, goals: false, contribute: true, approve: true, analytics: true, download: true, records: true, schedule: true, team: true, staff: true } },
-  'Front desk': { note: 'Books sessions. Cannot read therapy notes', perms: { allChildren: true, assess: false, document: false, goals: false, contribute: false, approve: false, analytics: false, download: false, records: false, schedule: true, team: false, staff: false } },
-  HR: { note: 'Adds and removes staff logins. Cannot see children', perms: { allChildren: false, assess: false, document: false, goals: false, contribute: false, approve: false, analytics: false, download: false, records: false, schedule: false, team: false, staff: true } },
+  'Program manager': { note: 'Runs the calendar, care teams and staff logins, and approves reports', perms: { allChildren: true, assess: false, document: false, goals: false, contribute: true, approve: true, analytics: true, download: true, records: true, schedule: true, team: true, staff: true, childProfile: false } },
+  'Front desk': { note: 'Books sessions. Cannot read therapy notes', perms: { allChildren: true, assess: false, document: false, goals: false, contribute: false, approve: false, analytics: false, download: false, records: false, schedule: true, team: false, staff: false, childProfile: false } },
+  HR: { note: 'Adds and removes staff logins. Cannot see children', perms: { allChildren: false, assess: false, document: false, goals: false, contribute: false, approve: false, analytics: false, download: false, records: false, schedule: false, team: false, staff: true, childProfile: false } },
 }
 
 const TH: [string, string, string, string, number, number, number][] = [
@@ -308,7 +309,7 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
   })
 
   /* Reports */
-  const db: DB = { centres: [{ id: C, name: 'Saathi Child Development Centre', type: 'Multidisciplinary therapy centre', address: '14 Banyan Lane, Aundh', city: 'Pune, Maharashtra', phone: '+91 90000 55001', email: 'hello@saathi.example', website: 'saathi.example', languages: ['English', 'Hindi', 'Marathi'], reportFooter: 'Confidential. Contains information about a child. Share only with the family and care team.', status: 'active' }], users, therapists, children, assignments, categories, templates, assessments, goals, sessions, reports: [], documents, familyReports: sampleFamily(C), audit: [], settings }
+  const db: DB = { centres: [{ id: C, name: 'Saathi Child Development Centre', type: 'Multidisciplinary therapy centre', address: '14 Banyan Lane, Aundh', city: 'Pune, Maharashtra', phone: '+91 90000 55001', email: 'hello@saathi.example', website: 'saathi.example', languages: ['English', 'Hindi', 'Marathi'], reportFooter: 'Confidential. Contains information about a child. Share only with the family and care team.', status: 'active' }], users, therapists, children, assignments, categories, templates, assessments, goals, sessions, reports: [], documents, profileParts: [], familyReports: sampleFamily(C), audit: [], settings }
   let rn = 0
   const rep = (c: Child, type: Report['type'], start: string, end: string, status: Report['status'], created: string, comments: Report['comments'] = []) => {
     const lead = assignments.find(a => a.childId === c.id && a.primary)!.therapistId, by = therapists.find(t => t.id === lead)!.name
@@ -324,6 +325,8 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
   byDue.slice(0, 6).forEach((c, i) => rep(c, 'quarterly', q0, '2026-12-31', (['submitted', 'under review', 'draft', 'submitted', 'approved', 'draft'] as const)[i], '2026-12-14'))
   elig.slice(0, 6).forEach(c => rep(c, 'weekly', '2026-12-07', '2026-12-13', 'finalized', '2026-12-13'))
 
+  db.profileParts = sampleParts(db)
+
   /* Audit trail */
   const au: Omit<Audit, 'id' | 'centreId'>[] = []
   for (const u of users) au.push({ at: u.lastLogin!, by: u.name, type: 'login', text: 'Signed in' })
@@ -334,4 +337,28 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
   au.push({ at: '2026-12-11T14:20', by: 'Rohan Iyer', type: 'document', text: 'Viewed Hearing test summary for Aarav Deshmukh', ref: 'child-documents--C001' }, { at: '2026-12-10T12:05', by: 'Leela Ramanathan', type: 'export', text: 'Exported children directory (46 records)' }, { at: '2026-12-09T09:48', by: 'Leela Ramanathan', type: 'access', text: 'Turned off document downloads for Arvind Nair', ref: 'permissions--T08' })
   db.audit = au.sort((a, b) => b.at.localeCompare(a.at)).map((x, i) => ({ ...x, id: `L${i}`, centreId: C }))
   return { db, perms }
+}
+
+/* Child page wording. Made up, but each line agrees with the goals, sessions and history of the same sample child. */
+const LOVES = ['Building towers and knocking them down', 'Songs with actions', 'Toy trains and cars', 'Bubbles and water play', 'Picture books about animals', 'Drawing with big chalk']
+const HOPES: Record<string, string> = { OT: 'To get dressed for school with less help', ST: 'To tell us what is wrong instead of crying', ABA: 'To play with cousins and wait for a turn', SE: 'To follow the class and enjoy school', PT: 'To climb the stairs at home safely' }
+const HOME: Record<string, string[]> = { OT: ['Let the child do the last button or zip alone. Once a day.', 'Play with dough for 5 minutes before homework.'], ST: ['Hold up two snacks and wait 5 seconds for a word or a point.', 'Read one picture book together at bedtime.'], ABA: ['Call the name once, wait 3 seconds, then smile. 5 times a day.', 'Take turns in one short game every evening.'], SE: ['Put three picture cards by the door for the school bag.', 'Count the spoons together at dinner.'], PT: ['Stand on one leg while brushing teeth. Hold a hand if needed.', 'Take the stairs together once a day.'] }
+function sampleParts(db: DB): ProfilePart[] {
+  const out: ProfilePart[] = []
+  db.children.forEach((c, i) => {
+    if (c.status !== 'active' || i % 6 === 5) return
+    const l = db.sessions.filter(s => s.childId === c.id), gs = db.goals.filter(g => g.childId === c.id).map(g => ({ g, t: goalTrend(l, g) })), lead = db.assignments.find(a => a.childId === c.id && a.active && a.primary); if (!lead) return
+    const by = db.therapists.find(t => t.id === lead.therapistId)!.name, day = addDays(TODAY, -(2 + i % 20)), at = (day < c.enrolled ? c.enrolled : day) + 'T16:10', d = c.dev, first = (x?: string) => x?.split('. ')[0].replace(/\.$/, ''), name = (t: string) => /^\W/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1), of = (...t: string[]) => gs.filter(x => t.includes(x.t))
+    const add = (part: PartKey, items: (string | undefined)[], old: ProfilePart['old'] = []) => { const x = items.filter((v): v is string => !!v); if (x.length) out.push({ id: `${c.id}-${part}`, centreId: c.centreId, childId: c.id, part, items: x.slice(0, 4), by, at, old }) }
+    if (c.id === 'C005') {
+      add('strengths', ['Sits and works at the table for longer than in July', 'Names more letter sounds with sound cards', 'Touches new textures without getting upset', 'Follows the bedtime routine with reminders'], [{ items: ['Sits at the table for short activities', 'Follows the bedtime routine with reminders'], by, at: '2026-09-18T15:40' }])
+      add('needs', ['Cutting along a straight line with scissors', 'Moving to the next step of the class routine without a pointer', 'Starting writing tasks'])
+      add('likes', ['Sand tray letters', 'Toy trains and cars', 'Calms in a quiet corner']); add('family', ['To follow the class routine like the other children', 'To write a name without getting upset'])
+      add('home', ['Cut one paper strip together after school. 5 minutes.', 'Put four picture cards by the door for the morning routine.', 'Find three things that start with the same sound.']); add('next', ['Cut along a thick line first, then a thin one', 'Use the four-step picture schedule in class and at home', 'Move from letter sounds to short words']); return
+    }
+    add('strengths', [...of('Achieved').map(x => x.g.desc), ...of('Improving').map(x => `Getting better at ${name(x.g.title)}`), /independently|reminders/.test(d.adaptive ?? '') ? first(d.adaptive) : undefined])
+    add('needs', [...of('Needs attention', 'Steady', 'Not enough data').map(x => `More practice with ${name(x.g.title)}`), /help/.test(d.adaptive ?? '') ? first(d.adaptive) : undefined, first(d.fineMotor), first(d.grossMotor)])
+    add('likes', [LOVES[i % LOVES.length], d.sensory?.split('. ')[1]?.replace(/\.$/, '')]); add('family', [HOPES[lead.catId]]); add('home', HOME[lead.catId]); add('next', of('Needs attention', 'Steady', 'Improving').slice(0, 3).map(x => `Keep working on ${name(x.g.title)}`))
+  })
+  return out
 }

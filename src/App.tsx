@@ -6,7 +6,8 @@ import { Shell } from './Shell'
 import { Denied } from './common'
 import { Activate, Forgot, Login, Onboarding, Reset } from './pages/auth'
 import { CalendarPage, CentreOverview, Dashboard, Notifications } from './pages/admin'
-import { ChildAttendance, ChildDocuments, ChildEdit, ChildHistory, ChildNew, ChildPage, ChildTeam, Children } from './pages/children'
+import { ChildAttendance, ChildDocuments, ChildEdit, ChildHistory, ChildNew, ChildTeam, Children } from './pages/children'
+import { ChildPage, ParentView } from './pages/childpage'
 import { PermissionsPage, TherapistNew, TherapistPage, Therapists, Workload } from './pages/therapists'
 import { AssessHistory, AssessReport, Assessments, Builder, Library, Result, RunAssessment } from './pages/assess'
 import { MyDashboard, NotesPage, SessionGoals, SessionPage, SessionReview, Sessions } from './pages/sessions'
@@ -42,6 +43,8 @@ function Inside() {
   useEffect(() => { if (!name || name === 'home') swap(home(app)) }, [name, app])
   const el = !name || name === 'home' ? null : !r ? <Page title="Page not found"><Card><Empty title="This link does not lead anywhere" action={<Button v="primary" to="home">Go to my dashboard</Button>} /></Card></Page> : refused(r, app) ? <Denied text={refused(r, app)} /> : !app.can('records') && /^session-(notes|goals|review)$/.test(name) ? <SessionPage key={params[0]} id={params[0]} /> : r.el(params)
   if (app.mustChange || name === 'reset-password') return <Reset />
+  // A parent may be looking at this one, so it has no menu, search or notifications.
+  if (name === 'parent-view') return <ParentView key={params[0]} id={params[0]} />
   return <Shell>{ready ? <Guard key={hash + app.user.id + app.centreId}><div key={name}>{el}</div></Guard> : <Skeleton />}</Shell>
 }
 export function App() { const uid = useAuthed(), { name, params } = useRoute(), pub = PUBLIC[name]; return <>{pub ? pub(params) : uid ? <Inside key={uid} /> : <Login />}<Overlays /></> }

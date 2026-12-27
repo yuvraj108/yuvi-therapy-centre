@@ -51,7 +51,7 @@ function Spark({ g, l, at, color }: { g: Goal; l: Session[]; at: string; color: 
     {p.map(q => <circle key={q.w} cx={q.x} cy={y(q.v)} r={7} fill="transparent"><title>{`Week of ${fmtS(q.w)}: ${q.v}%`}</title></circle>)}{last && <circle cx={last.x} cy={y(last.v)} r={5} fill={color} stroke="#fff" strokeWidth={2} pointerEvents="none" />}
   </svg>
 }
-const step = (levels: string[], i: number) => levels.length === 5 ? HELP[i] : { word: levels[i], g: 'circle-dashed' as Glyph, f: HELP[Math.round(4 * i / Math.max(1, levels.length - 1))].f, ink: HELP[Math.round(4 * i / Math.max(1, levels.length - 1))].ink }
+export const step = (levels: string[], i: number) => levels.length === 5 ? HELP[i] : { word: levels[i], g: 'circle-dashed' as Glyph, f: HELP[Math.round(4 * i / Math.max(1, levels.length - 1))].f, ink: HELP[Math.round(4 * i / Math.max(1, levels.length - 1))].ink }
 /** Stairs from most help to none. */
 export function HelpStairs({ now, was, target }: { now: number | null; was?: number; target?: number }) {
   const lv = useApp().settings.levels, at = now === null ? -1 : Math.round(now), n = lv.length

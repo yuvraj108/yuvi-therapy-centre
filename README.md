@@ -15,6 +15,8 @@ Everyone has a **My profile** page: study, licence, work history, contact and em
 
 Migration `0006_staff_profiles.sql` keeps the private part of a profile in its own table, readable only by that person and whoever manages their login.
 
+A child has one page (`src/pages/childpage.tsx`). The menu jumps between sections, each section is edited on its own, and earlier wording is kept. `Show to parents` opens a separate view without staff notes, contacts or other children. Migration `0007_child_page.sql` holds the access rules: only an administrator, or a therapist who works with the child now, can edit.
+
 ## What is real and what is simulated
 
 | Part | State |
