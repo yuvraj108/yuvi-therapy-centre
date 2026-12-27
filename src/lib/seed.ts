@@ -213,7 +213,7 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
       const [title, desc, method, b0, target] = bank[(off + j) % bank.length], roll = r(), created = a.since < '2026-07-01' ? addDays('2026-07-01', -int(0, 20)) : a.since
       const baseline = method === 'percent' ? Math.max(10, b0 + int(-2, 3) * 5) : b0, kind = roll < .6 ? 'up' as const : roll < .84 ? 'flat' as const : 'down' as const
       const g: Goal = { id: `G${String(++gi).padStart(3, '0')}`, centreId: C, childId: a.childId, catId: a.catId, therapistId: a.therapistId, title, desc, method, baseline, target, reviewWeeks: 12, status: 'active', created, version: 1, history: [{ date: created, by: therapists.find(t => t.id === a.therapistId)!.name, text: 'Goal created with the family' }] }
-      if (j === 2 && a.since < '2026-07-01' && r() < .6) { g.status = 'achieved'; g.closed = addDays('2026-09-20', int(0, 80)); g.history.push({ date: g.closed, by: g.history[0].by, text: 'Target met in three sessions in a row' }) }
+      if (j === 2 && a.since < '2026-07-01' && r() < .6) { g.status = 'achieved'; g.closed = addDays('2026-09-20', int(0, 80)); g.history.push({ date: g.closed, by: g.history[0].by, text: 'Agreed as reached at the team review' }) }
       else if (j === 1 && gi % 23 === 0) { g.status = 'paused'; g.history.push({ date: '2026-11-30', by: g.history[0].by, text: 'Paused while the family focuses on sleep routine' }) }
       goals.push(g); return { g, kind, peak: baseline + (target - baseline) * (.55 + r() * .4), tick: r() }
     })

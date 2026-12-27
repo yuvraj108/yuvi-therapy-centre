@@ -35,6 +35,13 @@ const T = {
     await as(p, 'Front desk'); await to(p, 'profile--U02'); const d = await main(p); ok('front desk sees study but not private details', /Banyan Tree/.test(d) && !/Mohan|SAMPLE-NEW-1|Edit profile/.test(d)); await to(p, 'profile-edit--U02'); ok('front desk cannot edit it', /Only this person/.test(await main(p)))
     ok('no page errors', !p.errs.length, p.errs[0])
   },
+  async 'child goals in pictures'(b) {
+    const p = await open(b); await as(p, 'Therapist'); await to(p, 'child--C005'); const o = await main(p)
+    for (const x of ['Active goals', 'Latest progress', 'Sessions completed', 'Latest assessment', 'Next review', 'Pending tasks', 'Goals now', 'Latest session', 'What we saw', 'What comes next', 'Background', 'Care team', 'Therapy timeline', 'Help needed, month by month', 'Skill areas', 'What is working', 'Try something new']) ok('child page keeps ' + x, o.includes(x))
+    await to(p, 'child--C005--goals'); ok('goal cards show the goal in words', /Names the sounds of 20 letters/.test(await main(p))); await p.locator('main a', { hasText: 'Letter sounds' }).first().click(); await p.waitForTimeout(400); const d = await dlg(p).innerText()
+    for (const x of ['What the child will do', 'How far along', 'Start', 'Goal', 'Measured by', 'Next review', 'Lead therapist', 'Version', 'Weekly result', 'Help needed, month by month', 'Next step', 'Last sessions, try by try', 'Activities used', 'How the child felt', 'Review history']) ok('goal shows ' + x, d.includes(x))
+    ok('goal actions are still there', /Pause[\s\S]*Revise[\s\S]*Edit[\s\S]*Complete/.test(d)); ok('no page errors', !p.errs.length, p.errs[0])
+  },
   async 'progress in pictures'(b) {
     const p = await open(b); await as(p, 'Therapist'); const h = await main(p); ok('dashboard leads with goals reached', /goals? reached by|improving right now/.test(h)); await to(p, 'progress'); const m = await main(p); ok('therapist sees progress pictures', /Biggest steps forward/.test(m) && /What is working/.test(m) && /not a score for you/.test(m))
     await as(p, 'Admin'); await to(p, 'therapist--T01--progress'); const a = await main(p), n = s => (/(\d+) goals? reached by/.exec(s) ?? [])[1]; ok('admin sees the same number', n(a) && n(a) === n(m), `${n(a)} and ${n(m)}`); ok('and the same caution', /not a score/.test(a))
