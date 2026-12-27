@@ -1,0 +1,40 @@
+{
+  "name": "yuvi",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "tsc --noEmit && vite build --mode single",
+    "publish:demo": "npm run build:single && node -e \"require('fs').copyFileSync('dist-single/index.html','docs/index.html')\"",
+    "typecheck": "tsc --noEmit",
+    "test:data": "node --experimental-strip-types --no-warnings scripts/check-data.ts",
+    "test:e2e": "node scripts/e2e.cjs",
+    "test:rls": "node supabase/tests/rls.mjs",
+    "test:screens": "A=admin@saathi.example T=ananya.kulkarni@saathi.example node scripts/crawl.cjs",
+    "samples": "node --experimental-strip-types scripts/family-samples.ts samples",
+    "test:family": "node --experimental-strip-types scripts/family-samples.ts samples all"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "fflate": "^0.8.4",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

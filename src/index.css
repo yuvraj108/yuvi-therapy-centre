@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+@font-face { font-family: 'Inter'; src: url('./ui/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  /* Brand pastels */
+  --color-pink: #FFD6FF; --color-lavender: #E7C6FF; --color-peri: #C8B6FF; --color-periblue: #B8C0FF; --color-powder: #BBD0FF;
+  /* Functional */
+  --color-canvas: #F8FAFC; --color-ink: #1E293B; --color-soft: #64748B; --color-muted: #94A3B8; --color-line: #E2E8F0;
+  --color-brand: #6356C7; --color-brandh: #5144B5; --color-ok: #15803D; --color-warn: #B45309; --color-bad: #B91C1C; --color-info: #2563EB;
+  --shadow-card: 0 1px 2px rgb(30 41 59 / .04), 0 1px 1px rgb(30 41 59 / .03);
+  --shadow-pop: 0 18px 48px -12px rgb(30 41 59 / .28);
+}
+:root { color-scheme: light; }
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font: 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
+button, a, [role=button] { cursor: pointer; } button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+h1, h2, h3 { text-wrap: balance; }
+.num { font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; scrollbar-width: thin; }
+.input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--color-line); border-radius: 10px; background: #fff; color: var(--color-ink); transition: border-color .15s, box-shadow .15s; }
+textarea.input { min-height: 88px; resize: vertical; line-height: 1.5; }
+.input:hover { border-color: #CBD5E1; } .input:focus { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px rgb(200 182 255 / .45); }
+.input[aria-invalid=true] { border-color: var(--color-bad); }
+.input::placeholder { color: #7b8798; }
+select.input { appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
+.input.sm { min-height: 38px; padding-block: 6px; border-radius: 9px; }
+@media (pointer: coarse) { .input { font-size: 16px; } }
+@keyframes in { from { opacity: 0; transform: translateY(6px); } } @keyframes fade { from { opacity: 0; } } @keyframes slide { from { transform: translateX(-100%); } }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } } @keyframes grow { from { width: 0; } } @keyframes sk { 50% { opacity: .45; } } @keyframes draw { from { stroke-dashoffset: 30; } }
+.anim-in { animation: in .22s ease-out; } .anim-fade { animation: fade .16s ease-out; } .anim-pop { animation: pop .18s ease-out; } .anim-slide { animation: slide .2s ease-out; } .anim-grow { animation: grow .6s cubic-bezier(.2,.7,.2,1); } .sk { animation: sk 1.2s ease-in-out infinite; background: #E8EDF4; border-radius: 8px; }
+.check path { stroke-dasharray: 30; animation: draw .4s .1s ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; } }
+
+.filters .input { min-height: 40px; }
+@media (min-width: 640px) { .filters > select.input { width: auto; min-width: 9rem; } }
+
+/* Family report pictures move for a few seconds when their page comes into view, then rest. */
+.sheet text { white-space: pre; }
+.sheet g { transform-box: fill-box; transform-origin: 50% 100%; }
+.sheet.play .bob { animation: fam-bob 1.5s ease-in-out 3; }
+.sheet.play .pop { transform-origin: 50% 50%; animation: fam-pop .9s ease-out 3; }
+.sheet.play .climb { animation: fam-climb .8s ease-in-out 5; }
+@keyframes fam-bob { 50% { transform: translateY(-1.6px) rotate(-2deg); } }
+@keyframes fam-pop { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.14) rotate(5deg); } }
+@keyframes fam-climb { 40% { transform: translateY(-2.4px); } }
+
+/* A login card prints on its own. */
+@media print { body.print-login * { visibility: hidden; } body.print-login #login-card, body.print-login #login-card * { visibility: visible; } body.print-login #login-card { position: fixed; top: 0; left: 0; width: 100%; } }

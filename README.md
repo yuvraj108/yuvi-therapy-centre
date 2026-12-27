@@ -1,1 +1,75 @@
-# yuvi-therapy-centre
+# YUVi therapy centre
+
+**Live demo: https://yuvraj108.github.io/yuvi-therapy-centre/** (sign-in needed; all people are made up)
+
+A clickable prototype of a therapy centre management system: 55 screens, sample data for 46 children and 10 therapists.
+
+```bash
+npm install
+npm run dev
+```
+
+Every sample person has their own email and password. The passwords are in `demo-logins.json`, which is not committed; the code holds only salted hashes (`src/lib/creds.ts`). An administrator creates more logins under **Logins**. A list of every screen is under **Settings, Security and audit**, for administrators only.
+
+Everyone has a **My profile** page: study, licence, work history, contact and emergency contact. Whoever manages staff logins can edit a profile and tick the safety checks. A senior therapist is named by their therapy, such as senior speech therapist. `src/ui/visual.tsx` holds the progress pictures; they use session records only and never score a therapist.
+
+Migration `0006_staff_profiles.sql` keeps the private part of a profile in its own table, readable only by that person and whoever manages their login.
+
+## What is real and what is simulated
+
+| Part | State |
+|---|---|
+| Screens, forms, workflows, calculations | Working, on sample data |
+| PDF, Excel, CSV, zip files | Working, created in the browser. A live system should create PDFs on the server |
+| Saved changes | Kept in this browser only. **Reset sample data** in the account menu restores the sample |
+| Sign-in and permissions | Simulated. They show the behaviour and give no protection |
+| Email, invitations, secure share links | Simulated. Nothing is sent and no link is created |
+| Supabase | Schema and access rules are written and tested, but the app is not connected to a project |
+| Parent access | Role and tables only, no screens |
+
+The app runs on a fixed demo day, 16 December 2026, so the sample schedule always makes sense. Do not enter real children's information.
+
+## Family reports
+
+**Reports > Family reports** makes three picture-led reports for parents: 1-month progress, 2-month goals achieved and 3-month assessment. `src/lib/family/pages.ts` lays each page out once; the same drawing steps become animated pages on screen and a still, vector PDF. Figures come only from saved records.
+
+```bash
+npm run samples        # writes the three example PDFs to samples/
+npm run test:family    # lays out every child's reports and checks nothing runs off the page
+```
+
+The report text is English only. The font covers Latin letters, so Hindi and Marathi need another font and text shaping. Parents have not tested the pictures yet.
+
+## Publish
+
+The live demo is `docs/index.html`, served by GitHub Pages. After a change, run `npm run publish:demo`, then commit and push.
+
+## Tests
+
+`test:e2e` and `test:screens` sign in, so they need your own copy of `demo-logins.json`.
+
+```bash
+npm run typecheck
+npm run test:data      # sample data and report arithmetic
+npm run test:rls       # database access rules, in an in-memory Postgres
+npm run build && npx vite preview --port 4173 &
+npm run test:e2e       # connected workflows
+npm run test:screens   # every screen at three widths
+```
+
+## Code
+
+- `src/lib`: data types, sample data, store, calculations (`logic.ts`) and file exports
+- `src/ui`: design system and charts
+- `src/pages`: screens by module; `src/App.tsx` maps links to screens
+- `src/team.tsx`: moving, sharing and removing children; `src/pages/logins.tsx`: creating and turning off logins
+- `supabase/migrations`: tables, row level security, audit triggers, private storage
+
+## Going live
+
+1. Create a Supabase project in a region that suits your data obligations and apply the migrations.
+2. Replace the actions in `src/lib/store.ts` with Supabase queries and sign-in. The screens read only from the store.
+3. A new login needs a server function that calls Supabase Auth with the service key, then adds the `centre_members` row. Bookings use `book_session` and `edit_booking`, and hand-overs use `move_child`, so logins without the `records` switch never read the notes.
+4. Move invitations, centre creation, PDF creation and signed download links (short expiry) to server functions. The service key stays there.
+5. Turn on backups, sign-in alerts and multi-factor sign-in for administrators.
+6. Have a lawyer review consent wording and retention against India's Digital Personal Data Protection Act, 2023, which has specific rules for children's data, and commission a security test before entering real records.
