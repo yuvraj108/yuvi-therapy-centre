@@ -11,6 +11,13 @@ const main = p => p.locator('main').innerText()
 const btn = (p, n, scope = 'main') => p.locator(scope).getByRole('button', { name: n }).or(p.locator(scope).getByRole('link', { name: n })).first()
 const dlg = p => p.locator('[role=dialog]').last()
 const dl = async (p, act) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), act()]); const f = path.join(DL, d.suggestedFilename()); await d.saveAs(f); return f }
+const fillChild = async (p, name) => {
+  await p.getByLabel('Child’s full name').fill(name); await p.getByLabel('Date of birth').fill('2020-03-04'); await btn(p, 'Continue').click()
+  await p.getByLabel('Parent or guardian').fill('Asha Testwala'); await p.getByLabel('Relationship').selectOption({ index: 1 }).catch(() => {}); await p.getByLabel('Phone', { exact: false }).first().fill('+91 90000 55999')
+  await p.getByLabel('Emergency contact').fill('Ravi Testwala'); await p.getByLabel('Emergency phone').fill('+91 90000 55998'); await btn(p, 'Continue').click(); await btn(p, 'Continue').click()
+  await btn(p, 'Occupational therapy').click(); await btn(p, 'Continue').click(); await p.waitForTimeout(150)
+  for (const c of await p.locator('main input[type=checkbox]').all()) await c.check(); await p.locator('main').getByRole('button').last().click(); await p.waitForTimeout(400)
+}
 const T = {
   async 'sign-in'(b) {
     const p = await open(b)
@@ -21,6 +28,27 @@ const T = {
     await to(p, 'child--C003'); ok('therapist cannot open an unassigned child', /not available/i.test(await main(p)))
     await to(p, 'session--S0001'); await to(p, 'my-children'); ok('therapist sees 8 assigned children', /8 children assigned/.test(await main(p)))
     await to(p, 'reports'); ok('no page errors', !p.errs.length, p.errs[0])
+  },
+  async 'explore without a login'(b) {
+    const p = await open(b); await p.goto(BASE + '/explore/'); await p.waitForFunction(() => /Total children\s*46/.test(document.querySelector('main')?.innerText)).catch(() => {}); const text = await main(p); ok('opens straight on the dashboard', /Total children\s*46/.test(text) && !await p.locator('input[type=password]').count(), text.slice(0, 80))
+    for (const [id, re] of [['U02', /Next session/], ['U05', /Good morning/], ['U12', /Total children/], ['U13', /calendar/i], ['U14', /Logins|Staff/i], ['U01', /Total children/]]) { await p.getByLabel('Look as').selectOption(id); await p.waitForFunction(() => document.querySelector('main')?.innerText.length > 60); await p.waitForTimeout(200); ok(`look as ${id}`, re.test(await main(p)), (await main(p)).slice(0, 80)) }
+    for (const r of ['login', 'reset-password', 'activate', 'forgot-password']) { await to(p, r); ok(`${r} is not needed`, !await p.locator('input[type=password]').count() && /Total children/.test(await main(p))) }
+    for (const r of ['child-new', 'therapist-new', 'onboarding']) { await to(p, r); const m = await main(p); ok(`${r} leads to the plans`, /Make it yours/i.test(m) && ['₹0', '₹2,499', '₹3,699', '3 children and 3 therapists', '4 to 40', '41 to 80', 'to be confirmed'].every(x => m.includes(x)), m.slice(0, 200)) }
+    await to(p, 'users'); await btn(p, 'Create a login').click(); await p.waitForTimeout(400); ok('a new login leads to the plans', /create a login/.test(await main(p)))
+    const kids = p.getByLabel('Number of children'), th = p.getByLabel('Number of therapists'); for (const [a, c, n] of [[3, 3, 'Free'], [4, 0, 'Up to 40'], [36, 4, 'Up to 40'], [37, 4, 'Up to 80'], [76, 4, 'Up to 80'], [77, 4, 'More than 80']]) { await kids.fill(String(a)); await th.fill(String(c)); ok(`${a} children and ${c} therapists: ${n}`, (await main(p)).includes(`“${n}” plan fits`)) }
+    await btn(p, 'Choose up to 80').click(); ok('a paid plan says that payment is not connected', /not connected yet[\s\S]*Nothing was charged/.test(await dlg(p).innerText())); await btn(p, 'Back to plans', '[role=dialog]').click()
+    ok('no page errors', !p.errs.length, p.errs[0])
+  },
+  async 'free plan has room for 3 and 3'(b) {
+    const p = await open(b); await p.goto(BASE + '/explore/'); await p.waitForTimeout(500); await to(p, 'plans'); await btn(p, 'Start free').click(); await btn(p, 'Start free', '[role=dialog]').click(); ok('empty form is refused', /Enter the centre name/.test(await dlg(p).innerText()))
+    await dlg(p).getByLabel('Centre name').fill('Test Centre'); await dlg(p).getByLabel('Your name').fill('Test Owner'); await btn(p, 'Start free', '[role=dialog]').click(); await p.waitForTimeout(400); ok('own centre starts empty', /0 of 3 children, 0 of 3 therapists/.test(await p.locator('body').innerText()), (await main(p)).slice(0, 200))
+    for (let i = 1; i <= 3; i++) { await to(p, 'home'); await to(p, 'therapist-new'); await p.getByLabel('Full name').fill('Test Therapist ' + 'ABC'[i - 1]); await p.getByLabel('Email').fill(`t${i}@test.example`); await p.getByLabel('Phone').first().fill('+91 90000 5599' + i); await p.getByLabel('Qualifications').fill('BOT'); await btn(p, 'Occupational therapy').click(); await btn(p, 'Add therapist').click(); await p.waitForTimeout(400); ok(`therapist ${i} is added`, /is added/.test(await main(p)) && !await p.locator('input[type=password]').count(), (await main(p)).slice(0, 400)) }
+    await to(p, 'home'); await to(p, 'therapist-new'); ok('the 4th therapist needs a bigger plan', /Your free plan is full/.test(await main(p)))
+    for (let i = 1; i <= 3; i++) { await to(p, 'home'); await to(p, 'child-new'); await fillChild(p, `Test Child${'ABC'[i - 1]}`); await p.waitForTimeout(400) }
+    ok('3 children are added', /3 of 3 children, 3 of 3 therapists/.test(await p.locator('body').innerText())); await to(p, 'child-new'); ok('the 4th child needs a bigger plan', /Your free plan is full/.test(await main(p)))
+    await p.reload(); await p.waitForTimeout(700); await to(p, 'children'); ok('it survives a reload', /3 registered/.test(await main(p)), (await main(p)).slice(0, 100))
+    await p.getByLabel('Look as').selectOption('sample'); await p.waitForFunction(() => /Total children/.test(document.querySelector('main')?.innerText)); await p.waitForTimeout(200); ok('sample centre is untouched', /Total children\s*46/.test(await main(p))); await p.getByLabel('Look as').selectOption('own'); await p.waitForFunction(() => /Total children/.test(document.querySelector('main')?.innerText)); await p.waitForTimeout(200); ok('back to my centre', /Total children\s*3/.test(await main(p)))
+    ok('no page errors', !p.errs.length, p.errs[0])
   },
   async 'profiles and job titles'(b) {
     const p = await open(b); await as(p, 'Therapist'); await p.getByRole('button', { name: 'Account menu' }).click(); const menu = await p.locator('body').innerText(); ok('no screen list in the menu', !/All (55 )?screens/.test(menu)); ok('menu has My profile', /My profile/.test(menu)); await p.keyboard.press('Escape')
@@ -37,7 +65,7 @@ const T = {
   },
   async 'child goals in pictures'(b) {
     const p = await open(b); await as(p, 'Therapist'); await to(p, 'child--C005'); const o = await main(p)
-    for (const x of ['Active goals', 'Latest progress', 'Sessions completed', 'Latest assessment', 'Next review', 'Pending tasks', 'Must know first', 'Good at', 'Needs help with', 'Achieved', 'The last 3 months', 'Plan for the next 3 months', 'Practise at home', 'What the family wants', 'Loves, and calms with', 'Assessments', 'Reports', 'Private documents', 'Guardian and emergency contact', 'Consent', 'Goals now', 'Latest session', 'What we saw', 'What comes next', 'Background', 'Care team', 'Therapy timeline', 'Help needed, month by month', 'Skill areas', 'What is working', 'Try something new']) ok('child page keeps ' + x, o.includes(x))
+    for (const x of ['Next review', 'Pending tasks', 'Must know first', 'Good at', 'Needs help with', 'Achieved', 'The last 3 months', 'Plan for the next 3 months', 'Practise at home', 'What the family wants', 'Loves, and calms with', 'Assessments', 'Reports', 'Private documents', 'Guardian and emergency contact', 'Consent', 'Goals now', 'Latest session', 'What we saw', 'What comes next', 'Background', 'Care team', 'Help needed, month by month', 'Skill areas', 'What is working', 'Try something new']) ok('child page keeps ' + x, o.includes(x))
     await to(p, 'child--C005--goals'); ok('goal cards show the goal in words', /Names the sounds of 20 letters/.test(await main(p))); await p.locator('main a', { hasText: 'Letter sounds' }).first().click(); await p.waitForTimeout(400); const d = await dlg(p).innerText()
     for (const x of ['What the child will do', 'How far along', 'Start', 'Goal', 'Measured by', 'Next review', 'Lead therapist', 'Version', 'Weekly result', 'Help needed, month by month', 'Next step', 'Last sessions, try by try', 'Activities used', 'How the child felt', 'Review history']) ok('goal shows ' + x, d.includes(x))
     ok('goal actions are still there', /Pause[\s\S]*Revise[\s\S]*Edit[\s\S]*Complete/.test(d)); ok('no page errors', !p.errs.length, p.errs[0])
@@ -54,7 +82,7 @@ const T = {
     await btn(p, 'Jul to Sep').click(); ok('another quarter can be opened', /1 Jul 2026 to 30 Sep 2026/.test(await main(p))); await p.reload(); await p.waitForTimeout(900); const r = await main(p); ok('all edits survive a reload', /Sings the whole alphabet song/.test(r) && /Allergy: Peanuts/.test(r) && /55777/.test(r))
     await btn(p, 'Show to parents').click(); await p.waitForTimeout(300); const go_ = p.getByRole('button', { name: 'Open parent view' }); ok('parent view needs the checks', await go_.isDisabled()); for (const c of await p.locator('input[type=checkbox]').all()) await c.check(); await go_.click(); await p.waitForTimeout(400); const v = await p.locator('body').innerText()
     ok('parent sees the good, the goals and the plan', ['is good at', 'Goals reached', 'What changed in 3 months', 'working on now', 'still needs help with', 'Try this at home', 'Next review'].every(x => v.includes(x)), v.slice(0, 300)); ok('parent sees no staff content or menu', !/What we think|Staff check|Pending|Allerg|55777|Notifications|My children|Private documents/.test(v) && await p.locator('nav, #main').count() === 0); await p.getByRole('button', { name: 'Close' }).click(); await p.waitForTimeout(300)
-    await as(p, 'Admin'); await to(p, 'therapist--T01--children'); const t = await main(p); ok('admin sees every goal of a therapist’s children', /Each child at a glance/.test(t) && /5 goals taken/.test(t) && /Going well/.test(t) && /Needs help/.test(t)); await to(p, 'child--C005'); ok('admin sees the therapist’s words', /Sings the whole alphabet song/.test(await main(p))); await to(p, 'security'); ok('showing a parent is in the activity log', /parent view of Reyansh Gupta/.test(await main(p)))
+    await as(p, 'Admin'); await to(p, 'therapist--T01--progress'); const t = await main(p); ok('admin sees every goal of a therapist’s children', /Each child at a glance/.test(t) && /5 goals taken/.test(t) && /Going well/.test(t) && /Needs help/.test(t)); await to(p, 'child--C005'); ok('admin sees the therapist’s words', /Sings the whole alphabet song/.test(await main(p))); await to(p, 'security'); ok('showing a parent is in the activity log', /parent view of Reyansh Gupta/.test(await main(p)))
     await as(p, 'Manager'); await to(p, 'child--C005'); ok('program manager reads but cannot edit', /own therapists write them/.test(await main(p)) && await p.locator('main').getByRole('button', { name: 'Edit Good at' }).count() === 0)
     await as(p, 'Reviewer'); await to(p, 'child--C005'); ok('a senior who does not treat the child cannot edit', /Only therapists who work with this child/.test(await main(p)) && await p.locator('main').getByRole('button', { name: 'Edit Good at' }).count() === 0)
     await as(p, 'Front desk'); await to(p, 'child--C005'); const f = await main(p); ok('front desk sees only sessions and contacts', /Guardian/.test(f) && !/Good at|Needs help with|Show to parents/.test(f)); await to(p, 'parent-view--C005'); ok('front desk cannot open the parent view', /not available to you/.test(await p.locator('body').innerText()))
@@ -62,7 +90,7 @@ const T = {
   },
   async 'daily drafts, submitted once a week'(b) {
     const p = await open(b); await as(p, 'Therapist'); await to(p, 'report-history'); let t = await main(p)
-    ok('today and earlier days are drafts', /Wed, 16 Dec[\s\S]*Today/.test(t) && /Mon, 14 Dec/.test(t) && !/Submitted/.test(t.split('All reports')[0]), t.slice(0, 400)); ok('missing notes are named', /Session notes missing/.test(t))
+    ok('today and earlier days are drafts', /Wed, 16 Dec[\s\S]*Today/.test(t) && /Mon, 14 Dec/.test(t) && !/Submitted/.test(t.split('Weekly, monthly and quarterly')[0]), t.slice(0, 400)); ok('missing notes are named', /Session notes missing/.test(t))
     const n = +(await btn(p, /Submit week \(\d+\)/).innerText()).match(/\d+/)[0]; await btn(p, /Submit week/).click(); ok('asks first and says what is left out', new RegExp(`Submit ${n} daily report`).test(await dlg(p).innerText()) && /will not be included/.test(await dlg(p).innerText())); await dlg(p).getByRole('button', { name: 'Submit week' }).click(); await p.waitForTimeout(400)
     t = await main(p); ok('the week is submitted', /This week is submitted/.test(t) && await btn(p, 'Submit week').isDisabled()); await btn(p, 'Last week').click(); await p.waitForTimeout(200); ok('last week is still drafts', /were due on 12 Dec/.test(await main(p)) && await btn(p, /Submit week \(\d+\)/).isEnabled())
     await p.reload(); await p.waitForTimeout(900); ok('it survives a reload', /This week is submitted/.test(await main(p))); ok('a therapist sees no other therapist', !/Daily reports by therapist/.test(await main(p)))
@@ -73,8 +101,8 @@ const T = {
     await as(p, 'Front desk'); await to(p, 'report-history'); ok('front desk cannot read reports', /does not include/.test(await main(p))); ok('no page errors', !p.errs.length, p.errs[0])
   },
   async 'progress in pictures'(b) {
-    const p = await open(b); await as(p, 'Therapist'); const h = await main(p); ok('dashboard leads with goals reached', /goals? reached by|improving right now/.test(h)); await to(p, 'progress'); const m = await main(p); ok('therapist sees progress pictures', /Biggest steps forward/.test(m) && /What is working/.test(m) && /not a score for you/.test(m))
-    await as(p, 'Admin'); await to(p, 'therapist--T01--progress'); const a = await main(p), n = s => (/(\d+) goals? reached by/.exec(s) ?? [])[1]; ok('admin sees the same number', n(a) && n(a) === n(m), `${n(a)} and ${n(m)}`); ok('and the same caution', /not a score/.test(a))
+    const p = await open(b); await as(p, 'Therapist'); const h = await main(p); ok('dashboard shows each thing once', /Next session/.test(h) && /Also waiting/.test(h) && !/goals? reached/.test(h)); await to(p, 'progress'); const m = await main(p); ok('therapist sees progress pictures', /Biggest steps forward/.test(m) && /What is working/.test(m) && /not a score for you/.test(m))
+    await as(p, 'Admin'); await to(p, 'therapist--T01--progress'); const a = await main(p), n = s => (/(\d+)\s*Reached/.exec(s) ?? [])[1]; ok('admin sees the same number', n(a) && n(a) === n(m), `${n(a)} and ${n(m)}`); ok('and the same caution', /not a score/.test(a))
     await as(p, 'Front desk'); await to(p, 'therapist--T01--progress'); ok('front desk sees no progress', !/Biggest steps|goals? reached/.test(await main(p)))
     ok('no page errors', !p.errs.length, p.errs[0])
   },
@@ -82,11 +110,7 @@ const T = {
     const p = await open(b); await as(p, 'Admin')
     ok('dashboard counts 46 children', /Total children\s*46/.test(await main(p)))
     await to(p, 'child-new'); await btn(p, 'Continue').click(); ok('empty form is refused', /Enter|Choose/.test(await main(p)))
-    await p.getByLabel('Child’s full name').fill('Mihir Testwala'); await p.getByLabel('Date of birth').fill('2020-03-04'); await btn(p, 'Continue').click()
-    await p.getByLabel('Parent or guardian').fill('Asha Testwala'); await p.getByLabel('Relationship').selectOption({ index: 1 }).catch(() => {}); await p.getByLabel('Phone', { exact: false }).first().fill('+91 90000 55999')
-    await p.getByLabel('Emergency contact').fill('Ravi Testwala'); await p.getByLabel('Emergency phone').fill('+91 90000 55998'); await btn(p, 'Continue').click(); await btn(p, 'Continue').click()
-    await btn(p, 'Occupational therapy').click(); await btn(p, 'Continue').click(); await p.waitForTimeout(150)
-    for (const c of await p.locator('main input[type=checkbox]').all()) await c.check(); await p.locator('main').getByRole('button').last().click(); await p.waitForTimeout(400)
+    await fillChild(p, 'Mihir Testwala'); await p.waitForTimeout(400)
     await to(p, 'children'); ok('new child is in the directory (47)', /47 registered/.test(await main(p)), (await main(p)).slice(0, 60))
     await p.locator('main input').first().fill('Mihir'); ok('search finds the child', /Mihir Testwala/.test(await main(p)))
     await to(p, 'child-team--C047'); await btn(p, 'Add therapist').click(); await dlg(p).getByRole('button', { name: 'Assign', exact: true }).first().click(); await p.waitForTimeout(300)
@@ -103,7 +127,7 @@ const T = {
     ok('no page errors', !p.errs.length, p.errs[0])
   },
   async 'session to report'(b) {
-    const p = await open(b); await as(p, 'Admin'); const before = +(/Pending notes\s*(\d+)/.exec(await main(p)) ?? [])[1]
+    const p = await open(b); await as(p, 'Admin'); const before = +(/Session notes missing\s*(\d+)/.exec(await main(p)) ?? [])[1]
     await as(p, 'Therapist'); await btn(p, 'Start session').click(); await p.waitForTimeout(300); const child = 'C005'
     await btn(p, /Present, start session/).click(); await p.waitForTimeout(200); await btn(p, 'End session').click(); await p.waitForTimeout(300)
     ok('ending moves to notes', /Session notes/.test(await main(p))); const id = (await p.evaluate(() => location.hash)).split('--')[1]
@@ -126,7 +150,7 @@ const T = {
     await as(p, 'Therapist'); await to(p, `report--${rid}`); ok('therapist sees the comment', /Add the next step/.test(await main(p))); await btn(p, 'Submit for review').click()
     await as(p, 'Admin'); await to(p, `report-approval--${rid}`); await btn(p, 'Start review').click(); await btn(p, /^Approve$/).click(); await btn(p, 'Finalise').click(); await dlg(p).getByRole('button', { name: 'Finalise' }).click(); await p.waitForTimeout(300); await to(p, `report--${rid}`); ok('report is finalised as v2', /frozen/.test(await main(p)) && /v2/.test(await main(p)))
     const f = await dl(p, () => btn(p, 'PDF').click()); ok('PDF downloads', fs.readFileSync(f).subarray(0, 4).toString() === '%PDF')
-    await to(p, 'dashboard'); const after = +(/Pending notes\s*(\d+)/.exec(await main(p)) ?? [])[1]; ok('dashboard counts still add up', after === before, `${before} → ${after}`)
+    await to(p, 'dashboard'); const after = +(/Session notes missing\s*(\d+)/.exec(await main(p)) ?? [])[1]; ok('dashboard counts still add up', after === before, `${before} → ${after}`)
     await to(p, 'security'); ok('audit log has the work', /report/i.test(await main(p)) && /Reyansh Gupta/.test(await main(p))); ok('no page errors', !p.errs.length, p.errs[0])
   },
   async 'logins'(b) {

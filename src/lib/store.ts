@@ -4,14 +4,16 @@
 import { useSyncExternalStore } from 'react'
 import { SEED_CREDS, hashPassword, type Cred } from './creds.ts'
 import { defaultPerms, makeCategories, makeSettings, makeTemplates, seed } from './seed.ts'
+import { EXPLORE } from './mode.ts'
 import { NOW, TODAY, addDays, addMonths, fmt, monthStart, quarterStart, weekStart } from './date.ts'
 import { daysUntil, needsNotes, noOutcome, reportName, reportsDue, weekDue } from './logic.ts'
 import type { Audit, Centre, Coll, DB, Permissions, Session, Settings, User } from './types.ts'
 
 export interface State { v?: number; db: DB; perms: Record<string, Permissions>; read: string[]; userId: string | null; centreId: string; drafts: Record<string, unknown>; recent: string[]; creds: Record<string, Cred>; locks: Record<string, { n: number; at: number }>; asks: string[] }
-const KEY = 'yuvi.v1', base = seed()
+const KEY = EXPLORE ? 'yuvi.explore.v1' : 'yuvi.v1', base = seed()
+export const isSample = (centreId: string) => base.db.centres.some(c => c.id === centreId)
 const baseMap = Object.fromEntries(Object.entries(base.db).map(([k, l]) => [k, new Map((l as { id: string }[]).map(x => [x.id, x]))])) as Record<Coll, Map<string, unknown>>
-const fresh = (): State => ({ db: base.db, perms: base.perms, read: [], userId: null, centreId: 'YC1', drafts: {}, recent: [], creds: SEED_CREDS, locks: {}, asks: [] })
+const fresh = (): State => ({ db: base.db, perms: base.perms, read: [], userId: EXPLORE ? 'U01' : null, centreId: 'YC1', drafts: {}, recent: [], creds: SEED_CREDS, locks: {}, asks: [] })
 
 function load(): State {
   const s = fresh()
@@ -31,7 +33,7 @@ function load(): State {
     // Browsers saved before there was a senior for each therapy pick up the two new ones.
     if (!p.v) for (const u of s.db.users) if (u.role === 'reviewer') { db.users = db.users.map(x => x.id === u.id ? { ...x, role: 'reviewer' } as { id: string } : x); perms[u.therapistId!] = s.perms[u.therapistId!] }
     // Browsers that used the earlier one-click demo have no saved credentials, so they start signed out.
-    return { ...s, db: db as unknown as DB, perms, creds: { ...s.creds, ...p.creds }, locks: p.locks ?? {}, asks: p.asks ?? [], read: p.read, userId: p.creds ? p.userId : null, centreId: p.centreId, drafts: p.drafts ?? {}, recent: p.recent ?? [] }
+    return { ...s, db: db as unknown as DB, perms, creds: { ...s.creds, ...p.creds }, locks: p.locks ?? {}, asks: p.asks ?? [], read: p.read, userId: p.creds && p.userId ? p.userId : s.userId, centreId: p.centreId, drafts: p.drafts ?? {}, recent: p.recent ?? [] }
   } catch { return s }
 }
 let state = load(), saveError = false
@@ -51,7 +53,7 @@ function persist() {
 export const saveFailed = () => saveError
 export const get = () => state
 export function set(p: Partial<State>) { state = { ...state, ...p }; persist(); subs.forEach(f => f()) }
-export function resetDemo() { const { userId } = state; state = { ...fresh(), userId }; persist(); subs.forEach(f => f()) }
+export function resetDemo() { const { userId } = state; state = { ...fresh(), ...(EXPLORE ? {} : { userId }) }; persist(); subs.forEach(f => f()) }
 
 /* Writes */
 type Rec<K extends Coll> = DB[K][number]
@@ -95,10 +97,17 @@ export function createCentre(c: Omit<Centre, 'id'>, s: Partial<Settings>, cats: 
   log('record change', `Created centre ${c.name}`); return id
 }
 
+/* The no-login version. Looking through someone's eyes is not a sign-in, so nothing is logged. */
+export function viewAs(id: string, centreId?: string) { const u = state.db.users.find(x => x.id === id); if (!u) return; set({ userId: id, centreId: centreId ?? (u.centreIds.includes(state.centreId) ? state.centreId : u.centreIds[0]), recent: [] }); location.hash = 'home' }
+export function startFree(centre: string, name: string, cats: string[]) {
+  const id = newId('U'); put('users', { id, name, email: '', role: 'admin', centreIds: [], status: 'active' }); set({ userId: id, recent: [] })
+  set({ centreId: createCentre({ name: centre, type: 'Multidisciplinary therapy centre', address: '', city: '', phone: '', email: '', website: '', languages: ['English'], reportFooter: 'Confidential. Contains information about a child.', status: 'active' }, {}, cats) })
+}
+
 /* Scoped reads */
 export type Perm = keyof Permissions | 'admin'
 export interface Notice { id: string; group: 'Urgent' | 'Due soon' | 'Informational'; kind: string; title: string; detail: string; to: string }
-export interface App { db: DB; user: User; centreId: string; settings: Settings; can: (p: Perm) => boolean; /** Office login: administrator or manager. */ isAdmin: boolean; /** Administrator only. */ owner: boolean; mustChange: boolean; asks: string[]; byChild: Map<string, Session[]>; notices: Notice[]; unread: number; read: string[]; perms: Record<string, Permissions>; mine: Session[]; recent: string[]; drafts: Record<string, unknown> }
+export interface App { db: DB; user: User; centreId: string; settings: Settings; can: (p: Perm) => boolean; /** Office login: administrator or manager. */ isAdmin: boolean; /** Administrator only. */ owner: boolean; mustChange: boolean; asks: string[]; byChild: Map<string, Session[]>; notices: Notice[]; unread: number; read: string[]; perms: Record<string, Permissions>; mine: Session[]; recent: string[]; drafts: Record<string, unknown>; /** No-login version only: centres and people to look through. */ centres: { id: string; admin: string }[]; mates: User[] }
 
 function scope(s: State): App | null {
   const user = s.db.users.find(u => u.id === s.userId); if (!user) return null
@@ -118,7 +127,7 @@ function scope(s: State): App | null {
   const mine = user.therapistId ? db.sessions.filter(x => x.therapistId === user.therapistId) : db.sessions
   const asks = can('staff') ? s.asks.filter(i => db.users.some(u => u.id === i && (owner || u.role !== 'admin'))) : []
   const notices = buildNotices(db, user, isAdmin, can, mine, asks)
-  return { db, user, centreId: s.centreId, settings: db.settings[0], can, isAdmin, owner, mustChange: !!s.creds[user.id]?.temp, asks, byChild, notices, read: s.read, unread: notices.filter(n => !s.read.includes(n.id)).length, perms: s.perms, mine, recent: s.recent, drafts: s.drafts }
+  return { db, user, centreId: s.centreId, settings: db.settings[0], can, isAdmin, owner, mustChange: !EXPLORE && !!s.creds[user.id]?.temp, asks, byChild, notices, read: s.read, unread: notices.filter(n => !s.read.includes(n.id)).length, perms: s.perms, mine, recent: s.recent, drafts: s.drafts, centres: EXPLORE ? s.db.centres.map(c => ({ id: c.id, admin: s.db.users.find(u => u.role === 'admin' && u.centreIds.includes(c.id))?.id ?? '' })) : [], mates: EXPLORE ? s.db.users.filter(u => u.centreIds.includes(s.centreId) && u.status !== 'suspended').reverse() : [] }
 }
 /** What colleagues without staff access may see of a profile: the working part, never the private part. */
 const open = (u: User): User => u.profile ? { ...u, profile: { ...u.profile, phone: '', emergency: { name: '', relation: '', phone: '' }, checks: {}, licence: u.profile.licence && { ...u.profile.licence, number: '', until: '' } } } : u

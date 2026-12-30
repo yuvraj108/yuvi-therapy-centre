@@ -1,6 +1,8 @@
 # YUVi therapy centre
 
-**Live demo: https://yuvraj108.github.io/yuvi-therapy-centre/** (sign-in needed; all people are made up)
+**Explore without a login: https://yuvraj108.github.io/yuvi-therapy-centre/explore/**
+
+**With logins: https://yuvraj108.github.io/yuvi-therapy-centre/** (all people are made up)
 
 A clickable prototype of a therapy centre management system: 55 screens, sample data for 46 children and 10 therapists.
 
@@ -18,6 +20,14 @@ Migration `0006_staff_profiles.sql` keeps the private part of a profile in its o
 Submitting session notes makes a draft daily report. Therapists submit their drafts together once a week in Report history (`src/pages/week.tsx`).
 
 A child has one page (`src/pages/childpage.tsx`). The menu jumps between sections, each section is edited on its own, and earlier wording is kept. `Show to parents` opens a separate view without staff notes, contacts or other children. Migration `0007_child_page.sql` holds the access rules: only an administrator, or a therapist who works with the child now, can edit.
+
+Each fact has one home; other pages link to it. `npm run test:repeat` opens the pages and fails when a heading or a record appears twice.
+
+## Explore version and plans
+
+`docs/explore/index.html` is the same app with one meta tag. It opens on the sample centre, and **Look as** switches between roles. Adding a child, a therapist, a login or a centre opens the plans (`src/pages/plans.tsx`, limits in `src/lib/mode.ts`). **Start free** makes an empty centre in this browser with room for 3 children and 3 therapists.
+
+No payment is connected. The limits run in the browser, so they show the behaviour only; a live system must check them on the server.
 
 ## What is real and what is simulated
 
@@ -46,7 +56,7 @@ The report text is English only. The font covers Latin letters, so Hindi and Mar
 
 ## Publish
 
-`npm run publish:demo` builds the whole app into one file, `docs/index.html`. Commit and push it, and the workflow in `.github/workflows` puts it on GitHub Pages as the home page.
+`npm run publish:demo` builds the whole app into one file, `docs/index.html`, and the explore version, `docs/explore/index.html`. Commit and push it, and the workflow in `.github/workflows` puts it on GitHub Pages as the home page.
 
 ## Tests
 
@@ -58,7 +68,8 @@ npm run test:data      # sample data and report arithmetic
 npm run test:rls       # database access rules, in an in-memory Postgres
 npm run build && npx vite preview --port 4173 &
 npm run test:e2e       # connected workflows
-npm run test:screens   # every screen at three widths
+npm run test:screens   # every screen at three widths (EXPLORE=1 for the explore version)
+npm run test:repeat    # nothing appears twice on a page
 ```
 
 ## Code

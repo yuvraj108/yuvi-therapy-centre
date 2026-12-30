@@ -5,16 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/explore.cjs dist/index.html dist/explore/index.html",
     "build:single": "tsc --noEmit && vite build --mode single",
-    "publish:demo": "npm run build:single && node -e \"require('fs').copyFileSync('dist-single/index.html','docs/index.html')\"",
+    "publish:demo": "npm run build:single && node -e \"require('fs').copyFileSync('dist-single/index.html','docs/index.html')\" && node scripts/explore.cjs dist-single/index.html docs/explore/index.html",
     "typecheck": "tsc --noEmit",
     "test:data": "node --experimental-strip-types --no-warnings scripts/check-data.ts",
     "test:e2e": "node scripts/e2e.cjs",
     "test:rls": "node supabase/tests/rls.mjs",
     "test:screens": "A=admin@saathi.example T=ananya.kulkarni@saathi.example node scripts/crawl.cjs",
     "samples": "node --experimental-strip-types scripts/family-samples.ts samples",
-    "test:family": "node --experimental-strip-types scripts/family-samples.ts samples all"
+    "test:family": "node --experimental-strip-types scripts/family-samples.ts samples all",
+    "test:repeat": "node scripts/repeat.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",

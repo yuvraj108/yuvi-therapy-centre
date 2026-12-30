@@ -18,6 +18,8 @@ import { FamilyReports } from './pages/family'
 import { ProfileEdit, ProfilePage } from './pages/profile'
 import { CentreProfile, NotificationSettings, ReportTemplates, ScreenIndex, Security, Services, SessionSettings } from './pages/settings'
 import { UsersPage } from './pages/logins'
+import { Plans, blocked } from './pages/plans'
+import { EXPLORE } from './lib/mode'
 
 type R = { el: (p: string[]) => ReactNode; who?: 'owner' | 'admin' | 'therapist'; need?: Perm }
 const PUBLIC: Record<string, (p: string[]) => ReactNode> = { login: () => <Login />, 'forgot-password': () => <Forgot />, activate: p => <Activate id={p[0]} /> }
@@ -35,16 +37,21 @@ const ROUTES: Record<string, R> = {
 }
 /** One failing page must not take the whole app down. */
 class Guard extends Component<{ children: ReactNode }, { err: boolean }> { state = { err: false }; static getDerivedStateFromError() { return { err: true } } componentDidCatch(e: unknown) { console.error(e) } render() { return this.state.err ? <Page title="Something went wrong"><Card><Empty title="This page could not be shown" text="Your saved records are not affected." action={<Button v="primary" onClick={() => { this.setState({ err: false }); swap('home') }}>Go to my dashboard</Button>} /></Card></Page> : this.props.children } }
+/** In the no-login version, adding a child, a therapist or a centre leads to the plans. */
+const ADDS: Record<string, 'child' | 'therapist' | 'centre'> = { 'child-new': 'child', 'therapist-new': 'therapist', onboarding: 'centre' }
+const planned = (name: string, p: string[], a: Ctx) => !EXPLORE ? null : name === 'plans' ? <Plans why={p[0]} /> : null
+/** Decided once, on arrival, so the page that says “added” is not replaced when the last free place is used. */
+function Gate({ kind, children }: { kind: 'child' | 'therapist' | 'centre'; children: ReactNode }) { const app = useApp(), [shut] = useState(() => !!blocked(app, kind)); return shut ? <Plans why={kind} /> : children }
 const home = (a: Ctx) => !a.isAdmin ? 'my-dashboard' : a.can('records') ? 'dashboard' : a.can('schedule') ? 'calendar' : a.can('staff') ? 'users' : 'therapists'
 const refused = (r: R, a: Ctx) => r.who === 'owner' && !a.owner ? 'Only an administrator can open this page.' : r.who === 'admin' && !a.isAdmin ? 'This page is for the centre office.' : r.who === 'therapist' && a.isAdmin ? 'This page belongs to therapists. It shows only their own children.' : r.need && !a.can(r.need) ? 'Your login does not include this. Ask your administrator if you need it.' : ''
 function Inside() {
   const app = useApp(), { name, params, hash } = useRoute(), [ready, setReady] = useState(false), r = ROUTES[name]
   useEffect(() => { const t = setTimeout(() => setReady(true), 350); return () => clearTimeout(t) }, [])
-  useEffect(() => { if (!name || name === 'home') swap(home(app)) }, [name, app])
-  const el = !name || name === 'home' ? null : !r ? <Page title="Page not found"><Card><Empty title="This link does not lead anywhere" action={<Button v="primary" to="home">Go to my dashboard</Button>} /></Card></Page> : refused(r, app) ? <Denied text={refused(r, app)} /> : !app.can('records') && /^session-(notes|goals|review)$/.test(name) ? <SessionPage key={params[0]} id={params[0]} /> : r.el(params)
-  if (app.mustChange || name === 'reset-password') return <Reset />
+  useEffect(() => { if (!name || name === 'home' || EXPLORE && (name in PUBLIC || name === 'reset-password')) swap(home(app)) }, [name, app])
+  const el = !name || name === 'home' ? null : planned(name, params, app) ?? (!r ? <Page title="Page not found"><Card><Empty title="This link does not lead anywhere" action={<Button v="primary" to="home">Go to my dashboard</Button>} /></Card></Page> : refused(r, app) ? <Denied text={refused(r, app)} /> : !app.can('records') && /^session-(notes|goals|review)$/.test(name) ? <SessionPage key={params[0]} id={params[0]} /> : EXPLORE && ADDS[name] ? <Gate key={name + app.centreId} kind={ADDS[name]}>{r.el(params)}</Gate> : r.el(params))
+  if (app.mustChange || name === 'reset-password' && !EXPLORE) return <Reset />
   // A parent may be looking at this one, so it has no menu, search or notifications.
   if (name === 'parent-view') return <ParentView key={params[0]} id={params[0]} />
   return <Shell>{ready ? <Guard key={hash + app.user.id + app.centreId}><div key={name}>{el}</div></Guard> : <Skeleton />}</Shell>
 }
-export function App() { const uid = useAuthed(), { name, params } = useRoute(), pub = PUBLIC[name]; return <>{pub ? pub(params) : uid ? <Inside key={uid} /> : <Login />}<Overlays /></> }
+export function App() { const uid = useAuthed(), { name, params } = useRoute(), pub = !EXPLORE && PUBLIC[name]; return <>{pub ? pub(params) : uid ? <Inside key={uid} /> : <Login />}<Overlays /></> }

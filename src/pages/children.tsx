@@ -5,7 +5,7 @@ import { Avatar, Badge, Bar, Button, Card, Check, Chips, Empty, Field, FileDrop,
 import { ChartCard } from '../ui/charts'
 import { get, log, newId, patch, put, remove, setDraft, useApp } from '../lib/store'
 import { TODAY, addDays, addMonths, age, diffDays, dow, fmt, fmtDay, monthEnd, monthName, monthShort, monthStart, relDay, time12 } from '../lib/date'
-import { attendance, between, dataState, goalTrend, monthsIn, reportName } from '../lib/logic'
+import { attendance, between, dataState, goalTrend, monthsIn } from '../lib/logic'
 import { csv, pdf, xlsx, type Table as T } from '../lib/export'
 import { A, back, go } from '../router'
 import { CatTag, CatTags, Missing, Secure, childCrumbs, saveAs, useLook, useViewed } from '../common'
@@ -13,7 +13,7 @@ import { weekLoad } from './admin'
 import { MoveChildren, joinTeam } from '../team'
 import { EMAIL } from './auth'
 import { AssessList } from './assess'
-import { ReportTable, StageDots } from './reports'
+import { ReportTable } from './reports'
 import { PIC } from './family'
 import { KINDS } from '../lib/family/model'
 import { GoalDots, Picture, useSeen } from '../ui/visual'
@@ -89,15 +89,15 @@ export function ChildEdit({ id }: { id: string }) {
 
 /** Reports as pictures first, then the full list. */
 export function ChildReports({ c }: { c: Child }) {
-  const app = useApp(), list = app.db.reports.filter(r => r.childId === c.id), newest = [...list].sort((a, b) => b.created.localeCompare(a.created)).slice(0, 3), end = addDays(TODAY, -1)
-  return <div className="space-y-5">{newest.length > 0 && <Card title="Where each report is"><ul className="grid gap-4 md:grid-cols-3">{newest.map(r => <li key={r.id}><A to={`report--${r.id}`} className="block rounded-xl border border-line p-4 hover:border-peri"><b className="block font-semibold">{reportName(r)}</b><span className="mt-3 block"><StageDots s={r.status} /></span></A></li>)}</ul></Card>}
+  const app = useApp(), list = app.db.reports.filter(r => r.childId === c.id), end = addDays(TODAY, -1)
+  return <div className="space-y-5">
     <Card title="Picture reports for the family" sub="Drawn from the same records"><ul className="grid gap-3 md:grid-cols-3">{([1, 2, 3] as const).map(k => <li key={k}><A to={`family-report--${c.id}--${k}--${end}`} className="flex h-full items-center gap-3 rounded-xl bg-[#F1ECFF] p-4 hover:ring-2 hover:ring-peri"><Picture name={PIC[k]} size={64} /><span><b className="block leading-snug font-semibold">{KINDS[k].name}</b><span className="text-[13px] text-soft">Last {k > 1 ? `${k} months` : 'month'}</span></span></A></li>)}</ul></Card>
     <Card title="All reports" pad={false} action={app.can('contribute') && <Button sm v="soft" icon={Plus} to={`report-new--${c.id}`}>Generate report</Button>}><ReportTable list={list} hideChild /></Card></div>
 }
-export function ChildAssess({ c }: { c: Child }) { const app = useApp(); return <Card title="Assessments" pad={false} action={<span className="flex gap-2"><Button sm icon={History} to={`assessment-history--${c.id}`}>Compare over time</Button>{app.can('assess') && <Button sm v="soft" icon={Plus} to={`assessments--new--${c.id}`}>New assessment</Button>}</span>}><AssessList list={app.db.assessments.filter(a => a.childId === c.id)} hideChild /></Card> }
+export function ChildAssess({ c }: { c: Child }) { const app = useApp(); return <Card title="All forms" pad={false} action={<span className="flex gap-2"><Button sm icon={History} to={`assessment-history--${c.id}`}>Compare over time</Button>{app.can('assess') && <Button sm v="soft" icon={Plus} to={`assessments--new--${c.id}`}>New assessment</Button>}</span>}><AssessList list={app.db.assessments.filter(a => a.childId === c.id)} hideChild /></Card> }
 export function ChildSessions({ c, size }: { c: Child; size?: number }) {
   const app = useApp(), L = useLook(), [f, setF] = useState('All'), l = (app.byChild.get(c.id) ?? []).filter(s => s.date <= addDays(TODAY, 21)), list = l.filter(s => f === 'All' || (f === 'Upcoming' ? dataState(s) === 'Scheduled' : dataState(s) === f)).sort((a, b) => f === 'Upcoming' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date))
-  return <Card title="Sessions" pad={false} action={<Button sm icon={CalendarCheck} to={`child-attendance--${c.id}`}>Attendance</Button>}><div className="px-4 pb-3"><Chips label="Status" options={['All', 'Upcoming', 'Completed', 'Not documented', 'Missed', 'Cancelled']} value={[f]} set={v => setF(v[0])} /></div><Table rows={list} size={size} onRow={s => go(sessionTo(s))} empty={<Empty title="No sessions here" />} cols={[{ key: 'd', label: 'Date', sort: s => s.date, cell: s => <A to={sessionTo(s)} className="font-medium whitespace-nowrap hover:text-brand hover:underline">{fmtDay(s.date)}, {time12(s.start)}</A> }, { key: 'c', label: 'Therapy', cell: s => <CatTag id={s.catId} /> }, { key: 't', label: 'Therapist', cell: s => L.th(s.therapistId) }, { key: 'g', label: 'Activities', cell: s => s.activities.map(a => a.name).join(', ') || s.reason || <span className="text-soft">None recorded</span> }, { key: 's', label: 'Record', cell: s => <Badge>{dataState(s)}</Badge> }]} /></Card>
+  return <Card title="All sessions" pad={false} action={!size && <Button sm icon={CalendarCheck} to={`child-attendance--${c.id}`}>Attendance</Button>}><div className="px-4 pb-3"><Chips label="Status" options={['All', 'Upcoming', 'Completed', 'Not documented', 'Missed', 'Cancelled']} value={[f]} set={v => setF(v[0])} /></div><Table rows={list} size={size} onRow={s => go(sessionTo(s))} empty={<Empty title="No sessions here" />} cols={[{ key: 'd', label: 'Date', sort: s => s.date, cell: s => <A to={sessionTo(s)} className="font-medium whitespace-nowrap hover:text-brand hover:underline">{fmtDay(s.date)}, {time12(s.start)}</A> }, { key: 'c', label: 'Therapy', cell: s => <CatTag id={s.catId} /> }, { key: 't', label: 'Therapist', cell: s => L.th(s.therapistId) }, { key: 'g', label: 'Activities', cell: s => s.activities.map(a => a.name).join(', ') || s.reason || <span className="text-soft">None recorded</span> }, { key: 's', label: 'Record', cell: s => <Badge>{dataState(s)}</Badge> }]} /></Card>
 }
 export const sessionTo = (s: { id: string } & Parameters<typeof dataState>[0]) => { const d = dataState(s); return d === 'Completed' ? `session-review--${s.id}` : d === 'Not documented' ? `session-notes--${s.id}` : `session--${s.id}` }
 
