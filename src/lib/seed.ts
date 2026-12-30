@@ -1,5 +1,4 @@
 // Fictional sample centre. Deterministic: the same data is generated on every load.
-import { allOften, sensorySections } from './sensory.ts'
 import { AGES, BODIES } from './people.ts'
 import { goalTrend } from './logic.ts'
 import type { Profile, Activity, Assessment, Assignment, Audit, Category, Child, DB, DocFile, Goal, Permissions, Question, Report, Section, Session, Settings, Template, Therapist, User, FamilyReport, PartKey, ProfilePart } from './types.ts'
@@ -150,10 +149,6 @@ export function makeTemplates(centreId: string, pre = ''): Template[] {
     t('T8', 'Daily living skills checklist', 'Adaptive skills', 'OT,SE', 'Farah Siddiqui', '2026-06-25', [sec('Self-care', 'Ask the guardian and confirm by observation.', ['Eats with a spoon', 'Washes and dries hands', 'Puts on a shirt', 'Uses the toilet with reminders']), sec('Home and community', 'Ask the guardian.', ['Puts toys away', 'Follows a morning routine', 'Stays close in public places'])]),
     t('T9', 'Standardised adaptive behaviour scale', 'Adaptive skills', 'ABA,SE', 'Publisher (licensed)', '2026-02-14', [sec('Recorded totals', 'Administer with the publisher’s printed form. Enter totals only; do not copy items here.', ['N:Raw total from the printed form', 'N:Standard score from the manual', 'F:Scanned record form'])], { kind: 'licensed', scoring: 'none' }),
     t('T10', 'Mealtime skills review', 'Adaptive skills', 'OT', 'Farah Siddiqui', '2026-12-08', [sec('At the table', 'Observe one snack.', ['Sits for the meal', 'Tries a new food', 'Chews and swallows safely'])], { status: 'draft' }),
-    t('T11', 'Sensory questionnaire for parents', 'Sensory', 'OT', 'YUVi', '2026-12-16', sensorySections(), { form: 'sensory', scoring: 'none' }),
-    t('T12', 'Child Sensory Profile 2: results only', 'Sensory', 'OT', 'Pearson (licensed)', '2026-12-16', [
-      ...([['Four quadrants', ['Seeking', 'Avoiding', 'Sensitivity', 'Registration']], ['Six sensory sections', ['Auditory', 'Visual', 'Touch', 'Movement', 'Body position', 'Oral']], ['Three behaviour sections', ['Conduct', 'Social emotional', 'Attentional']]] as const).map(([title, l]) => sec(title, 'Copy the totals from the completed paper form. Do not copy the questions.', l.flatMap(x => [`N:${x}: raw score total`, `M:${x}: result on the form||Much less than others/Less than others/Just like the majority/More than others/Much more than others`]))),
-      sec('Record form', 'Keep the paper form as the publisher requires.', ['F:Scanned record form'])], { kind: 'licensed', scoring: 'none' }),
   ]
   for (const x of list) if (x.version === 2) x.previous = [{ version: 1, updated: '2025-11-12', sections: x.sections.map(s => ({ ...s, questions: s.questions.filter(z => z.type === 'rating') })) }]
   return list
@@ -302,12 +297,6 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
     }
   }))
   assess(children[2], 'ABA', 'T7', 'Behaviour observation', '2026-10-21'); assess(children[14], 'ABA', 'T7', 'Behaviour observation', '2026-11-04')
-  /* Parent questionnaire: two finished for one child, so the change can be seen, and one waiting. Fixed answers, so the other sample records stay the same. */
-  const kid = children.find(c => c.id === 'C005')!, ids = allOften(templates.find(t => t.form === 'sensory')!.sections).map(z => z.id), by = { name: kid.guardian.name, relation: kid.guardian.relation, how: 'parent' as const, done: true }
-  const ask = (childId: string, label: string, date: string, digits: string, o: Partial<Assessment> = {}) => assessments.push({ id: `E${String(++sn).padStart(3, '0')}`, centreId: C, childId, templateId: 'T11', templateVersion: 1, catId: 'OT', therapistId: assignments.find(x => x.childId === childId && x.catId === 'OT')!.therapistId, label, due: date, status: 'pending', responses: Object.fromEntries([...digits].map((v, i) => [ids[i], +v])), notes: {}, strengths: '', needs: '', recommendations: '', ...o })
-  ask('C005', 'Initial assessment', '2026-07-08', '245142313424515513152452431231425314121452435', { status: 'completed', date: '2026-07-08', by, strengths: 'Enjoys movement and heavy play. Tells an adult when a sound is too loud.', needs: 'Sudden loud sound and sticky textures make routines hard.', recommendations: 'Start each session with movement. Bring in new textures one at a time.' })
-  ask('C005', 'Reassessment 1', '2026-12-09', '234132313323414412252342431131324213111432334', { status: 'completed', date: '2026-12-09', by, notes: { SN1: 'Now covers both ears and stays, instead of running out when the cooker whistles.', SN3: 'Glue is still hard. Dough is fine.' }, strengths: 'Copes with more sounds and textures than in July.', needs: 'Glue and paint on the hands. Settling after a noisy day.', recommendations: 'Keep the movement break before table work. Plan a quiet half hour after school.' })
-  ask('C024', 'Initial assessment', '2026-12-23', '')
 
   /* Documents */
   let dn = 0

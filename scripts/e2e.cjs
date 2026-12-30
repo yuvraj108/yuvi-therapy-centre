@@ -197,23 +197,6 @@ const T = {
     const r = await main(p); ok('results are shown', /Section totals|Recommendations/.test(r), r.slice(0, 200)); await btn(p, 'Report').click(); await p.waitForTimeout(300); const f = await dl(p, () => btn(p, 'Download PDF').click()); ok('assessment PDF downloads', fs.statSync(f).size > 5000)
     ok('no page errors', !p.errs.length, p.errs[0])
   },
-  async 'parent questionnaire'(b) {
-    const p = await open(b); await as(p, 'Therapist'); await to(p, 'child--C024'); await p.locator('main a', { hasText: 'Sensory questionnaire for parents' }).first().click(); await p.waitForTimeout(300)
-    const id = (await p.evaluate(() => location.hash)).split('--')[1]; await p.getByLabel('Name').fill(''); await btn(p, /Hand it to the parent/).click(); ok('a name is needed', /Enter a name/.test(await main(p)))
-    await p.getByLabel('Name').fill('Asha Testwala'); await btn(p, /Hand it to the parent/).click(); await p.waitForTimeout(300); const s = await p.locator('body').innerText()
-    ok('parent sees one question and no menu', /How often does this happen/.test(s) && !/My dashboard|My children|Looks for more|Notifications/.test(s) && await p.getByRole('radio').count() === 6, s.slice(0, 200))
-    const answer = async n => { const h = await p.locator('h1').innerText(); await p.getByRole('radio').nth(n).click(); await p.waitForFunction(x => document.querySelector('h1').innerText !== x, h) }
-    for (let i = 0; i < 5; i++) await answer(4); ok('a note is offered after each part', /Anything else about hearing/.test(await p.locator('h1').innerText())); await p.locator('textarea').fill('Loves the temple bell.')
-    await btn(p, 'Save and stop').click(); await p.waitForTimeout(300); ok('it can be stopped', /5 of 45 answered/.test(await main(p))); await p.reload(); await p.waitForTimeout(900); await btn(p, /Continue: hand it/).click(); await p.waitForTimeout(300); ok('and continued at the next question', /5 of 45 answered/.test(await main(p)) && /Seeing/.test(await main(p)))
-    for (let s = 1; s < 9; s++) { for (let i = 0; i < 5; i++) await answer(s === 1 ? 5 : 0); await btn(p, 'Next').click(); await p.waitForTimeout(60) }
-    ok('all questions are answered', /All 45 questions are answered/.test(await main(p))); await btn(p, 'Finish').click(); await p.waitForTimeout(150); const thanks = await p.locator('body').innerText(); ok('parent is thanked and sees no result', /Thank you, Asha/.test(thanks) && !/points|Looks for more/.test(thanks)); await btn(p, /I am the therapist/).click(); await p.waitForTimeout(300)
-    // Hearing is 5 x 5; Seeing was "I cannot say"; the other 35 are 1 each.
-    const r = await main(p); ok('totals are right', /25\s*of 25/.test(r) && /0\s*of 0/.test(r) && /14\s*of 50 points/.test(r), r.slice(0, 900)); ok('the note is kept', /Has a note/.test(r)); ok('no claim about other children', /not compared with other children/.test(r))
-    await btn(p, 'Submit assessment').click(); ok('strengths are needed', /Add a short note/.test(await main(p))); await p.getByLabel('Strengths').fill('Loves music.'); await p.getByLabel('Recommendations').fill('Use songs.'); await btn(p, 'Submit assessment').click(); await p.waitForTimeout(400); ok('it is submitted', /Use songs/.test(await main(p)) && (await p.evaluate(() => location.hash)).includes('assessment-result'))
-    await to(p, `questionnaire--${id}`); ok('a submitted questionnaire is locked', /not open/.test(await p.locator('body').innerText())); await to(p, `assessment-report--${id}`); const f = await dl(p, () => btn(p, 'Download PDF').click()); ok('report downloads', fs.statSync(f).size > 5000)
-    await to(p, 'assessment-history--C005'); ok('history lists it', /Sensory questionnaire for parents \(2\)/.test(await main(p)))
-    await to(p, 'assessment-library'); const l = await main(p); ok('the published test holds results only', /Child Sensory Profile 2: results only/.test(l) && /Items are not stored or copied here/.test(l)); ok('no page errors', !p.errs.length, p.errs[0])
-  },
   async 'exports and settings'(b) {
     const p = await open(b); await as(p, 'Admin'); await to(p, 'exports')
     const c = await dl(p, () => p.locator('main').getByRole('button', { name: 'CSV' }).first().click()); ok('CSV has 46 children', fs.readFileSync(c, 'utf8').trim().split('\n').length === 47)

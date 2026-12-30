@@ -29,11 +29,15 @@ Each fact has one home; other pages link to it. `npm run test:repeat` opens the 
 
 No payment is connected. The limits run in the browser, so they show the behaviour only; a live system must check them on the server.
 
-## Parent questionnaire
+## Sensory assessment (separate tool)
 
-**Sensory questionnaire for parents** has 45 questions written for YUVi (`src/lib/sensory.ts`). A parent answers one at a time on the therapist's device (`src/pages/sensory.tsx`). Answers become four patterns and nine areas. It has not been tested on children, has no norms and gives no diagnosis; an occupational therapist should review the questions before use.
+`sensory/` is its own page, not part of YUVi: `docs/sensory/index.html`. It shares only the look (`src/ui`) and the drawing code. A therapist adds a child, a parent answers 45 questions here or through a link on their own phone, and the page draws four patterns and nine areas and saves a PDF.
 
-**Child Sensory Profile 2: results only** records totals from the publisher's paper form. Its questions and score table are Pearson's copyright, so they are not in this repository. Do not add them without a licence.
+- Records stay in the browser, or in the person's private storage when the page runs on claude.ai. Nothing is sent to a server. A parent link and its reply carry their data after `#`, which browsers do not send to the website.
+- The questions were written for this tool. They are not tested, have no norms and give no diagnosis. An occupational therapist should review them before use.
+- The published Child Sensory Profile 2 is Pearson's copyright. Do not add its questions or score table without a licence.
+
+Check it with `npm run test:sensory`.
 
 ## What is real and what is simulated
 

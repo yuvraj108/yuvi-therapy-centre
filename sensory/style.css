@@ -1,0 +1,4 @@
+@import '../src/index.css';
+@source '../src/ui';
+@source '.';
+h1:focus-visible { outline: none; }

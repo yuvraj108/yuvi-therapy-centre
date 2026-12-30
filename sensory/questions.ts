@@ -1,8 +1,10 @@
-/** YUVi's own sensory questionnaire. Every question was written for YUVi. Do not paste items or score tables from a published test here. */
-import type { Glyph } from './family/glyphs.ts'
-import type { Assessment, Question, Section } from './types.ts'
+// The 45 questions and how they add up. Every question was written for this tool. Do not paste items or score tables from a published test here.
+import type { Glyph } from '../src/lib/family/glyphs.ts'
 
 export type Pattern = 'S' | 'A' | 'N' | 'M'
+export interface Question { id: string; text: string; pattern: Pattern }
+export interface Section { id: string; title: string; glyph: Glyph; questions: Question[] }
+export type Answers = Record<string, number>
 export const PATTERNS: Record<Pattern, { title: string; text: string; g: Glyph; ink: string; bg: string }> = {
   S: { title: 'Looks for more', text: 'Enjoys strong sound, touch or movement and goes to find it.', g: 'sparkles', ink: '#9A4A05', bg: '#FFF1E0' },
   A: { title: 'Stays away', text: 'Moves away from things that feel like too much.', g: 'shield-check', ink: '#1D4ED8', bg: '#EAF1FF' },
@@ -11,6 +13,8 @@ export const PATTERNS: Record<Pattern, { title: string; text: string; g: Glyph; 
 }
 export const OFTEN = ['Almost never', 'Sometimes', 'About half the time', 'Often', 'Nearly always']
 export const CANNOT = 'I cannot say'
+/** From almost never to nearly always. */
+export const SHADE = ['#fff', '#DDD6FA', '#BDB2F2', '#9687E5', '#7060D2', '#41359A']
 export const AGE = [3, 14] as const
 
 const AREAS: [string, Glyph, string[]][] = [
@@ -24,13 +28,25 @@ const AREAS: [string, Glyph, string[]][] = [
   ['Feelings', 'heart', ['N:cries or gets angry at the end of a noisy day', 'A:goes to a quiet corner when visitors come', 'S:gets louder and more excited as play goes on', 'M:shows little on the face when something exciting happens', 'N:takes a long time to settle after a fright']],
   ['Attention', 'target', ['N:stops working when someone talks nearby', 'M:seems far away in thought during group time', 'S:fiddles with something while listening', 'A:asks to work alone, away from the group', 'M:starts a task only after the second or third reminder']],
 ]
-export const sensorySections = (): Section[] => AREAS.map(([title, glyph, qs], i) => ({ id: `SN${i + 1}`, title, glyph, instructions: 'Think about the last month, at home and outside.', questions: qs.map((q, k) => ({ id: `SN${i + 1}-${k + 1}`, type: 'often', text: q.slice(2), required: true, pattern: q[0] as Pattern })) }))
+export const AREA_LIST: Section[] = AREAS.map(([title, glyph, qs], i) => ({ id: `A${i + 1}`, title, glyph, questions: qs.map((q, k) => ({ id: `A${i + 1}-${k + 1}`, text: q.slice(2), pattern: q[0] as Pattern })) }))
+export const ALL = AREA_LIST.flatMap(s => s.questions)
 
 /** 0 means "cannot say": it is an answer, but it adds no points and is left out of the possible total. */
-export interface Tally { points: number; of: number; often: number; asked: number; skipped: number; values: (number | undefined)[] }
-export function tally(qs: Question[], r: Assessment['responses']): Tally {
-  const values = qs.map(q => r[q.id] === undefined ? undefined : +r[q.id]), got = values.filter((v): v is number => !!v)
-  return { points: got.reduce((a, b) => a + b, 0), of: got.length * 5, often: got.filter(v => v >= 4).length, asked: got.length, skipped: values.filter(v => v === 0).length, values }
+export interface Tally { points: number; of: number; often: number; asked: number; values: (number | undefined)[] }
+export function tally(qs: Question[], r: Answers): Tally {
+  const values = qs.map(q => r[q.id]), got = values.filter((v): v is number => !!v)
+  return { points: got.reduce((a, b) => a + b, 0), of: got.length * 5, often: got.filter(v => v >= 4).length, asked: got.length, values }
 }
-export const allOften = (secs: Section[]) => secs.flatMap(s => s.questions.filter(q => q.type === 'often'))
-export const byPattern = (secs: Section[], r: Assessment['responses']) => (Object.keys(PATTERNS) as Pattern[]).map(k => ({ k, ...PATTERNS[k], t: tally(allOften(secs).filter(q => q.pattern === k), r) }))
+export const byPattern = (r: Answers) => (Object.keys(PATTERNS) as Pattern[]).map(k => ({ k, ...PATTERNS[k], t: tally(ALL.filter(q => q.pattern === k), r) }))
+export const answered = (r: Answers) => ALL.filter(q => r[q.id] !== undefined).length
+export function finding(r: Answers) { const t = byPattern(r).sort((a, b) => b.t.often - a.t.often); return t[0].t.often > t[1].t.often ? `Seen most often: ${t[0].title.toLowerCase()}` : 'No single pattern stands out' }
+export const talkFirst = (r: Answers) => ALL.filter(q => (r[q.id] ?? 0) >= 4).sort((a, b) => r[b.id] - r[a.id]).slice(0, 6)
+/** Points before, only when both totals rest on the same number of answers. */
+export const before = (now: Tally, old?: Tally) => old && (old.asked === now.asked ? `${old.points}` : 'not comparable')
+/** Starting points a therapist can choose and reword. */
+export const IDEAS: Record<Pattern, string[]> = {
+  S: ['Give movement before sitting work, such as jumping or pushing a wall.', 'Let the hands hold something quiet while listening.', 'Give heavy jobs at home, such as carrying shopping.'],
+  A: ['Tell the child before a loud sound starts.', 'Allow a short break away from a noisy place.', 'Bring in new textures one at a time.'],
+  N: ['Offer a quiet corner to work in.', 'Remove labels and choose soft clothes.', 'Keep the table and shelf clear.'],
+  M: ['Say the name and wait before giving an instruction.', 'Show a picture card with each instruction.', 'Check clothes and food heat together.'],
+}
