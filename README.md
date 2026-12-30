@@ -29,6 +29,12 @@ Each fact has one home; other pages link to it. `npm run test:repeat` opens the 
 
 No payment is connected. The limits run in the browser, so they show the behaviour only; a live system must check them on the server.
 
+## Parent questionnaire
+
+**Sensory questionnaire for parents** has 45 questions written for YUVi (`src/lib/sensory.ts`). A parent answers one at a time on the therapist's device (`src/pages/sensory.tsx`). Answers become four patterns and nine areas. It has not been tested on children, has no norms and gives no diagnosis; an occupational therapist should review the questions before use.
+
+**Child Sensory Profile 2: results only** records totals from the publisher's paper form. Its questions and score table are Pearson's copyright, so they are not in this repository. Do not add them without a licence.
+
 ## What is real and what is simulated
 
 | Part | State |

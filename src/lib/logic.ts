@@ -1,6 +1,7 @@
 // Derived metrics. Nothing here is stored: every summary is recomputed from session,
 // goal and assessment records, so weekly, monthly and quarterly figures always agree.
-import type { Activity, Assessment, Block, Child, DB, Doc, Goal, Report, ReportType, Session, Template } from './types.ts'
+import { CANNOT, OFTEN, byPattern, tally } from './sensory.ts'
+import type { Activity, Assessment, Block, Child, DB, Doc, Goal, Report, ReportType, Section, Session, Template } from './types.ts'
 import { TODAY, NOW, addDays, addMonths, age, diffDays, fmt, fmtS, mins, monthEnd, monthName, monthShort, monthStart, quarterEnd, quarterLabel, quarterStart, range, weekStart } from './date.ts'
 
 export const documented = (s: Session) => s.status === 'completed' && (s.doc === 'submitted' || s.doc === 'review' || s.doc === 'amending')
@@ -69,7 +70,7 @@ export const sectionScores = (a: Assessment, t: Template): SectionScore[] => tem
 })
 export const templateSections = (t: Template, v: number) => t.version === v ? t.sections : t.previous?.find(p => p.version === v)?.sections ?? t.sections
 export const RATING = ['Not yet', 'Emerging', 'With support', 'Mostly', 'Consistent']
-export const answerText = (type: string, v: string | number | undefined) => v === undefined || v === '' ? 'Not answered' : type === 'rating' ? `${v} – ${RATING[+v]}` : String(v)
+export const answerText = (type: string, v: string | number | undefined) => v === undefined || v === '' ? 'Not answered' : type === 'rating' ? `${v} – ${RATING[+v]}` : type === 'often' ? (+v ? `${v} – ${OFTEN[+v - 1]}` : CANNOT) : String(v)
 
 /* Schedule */
 export const overlaps = (a: { date: string; start: string; dur: number }, b: { date: string; start: string; dur: number }) => a.date === b.date && mins(a.start) < mins(b.start) + b.dur && mins(b.start) < mins(a.start) + a.dur
@@ -194,14 +195,18 @@ export function buildReport(db: DB, cfg: ReportCfg): Doc {
   return { title: `${cfg.type[0].toUpperCase() + cfg.type.slice(1)} progress report`, subtitle: c.name, meta: [['Child ID', c.id], ['Period', periodLabel(cfg.type, cfg.start, cfg.end)], ['Version', String(cfg.version)], ['Status', (cfg.status === 'finalized' ? 'Finalised' : cfg.status[0].toUpperCase() + cfg.status.slice(1))]], sections: keys.map(([key, title]) => ({ key, title: key === 'next' && cfg.type === 'monthly' ? 'Next steps' : title, blocks: S[key]() })), footer: centre.reportFooter, centre: set.reportHeader || centre.name, ref: `${cfg.id} v${cfg.version}`, draft: !['approved', 'finalized'].includes(cfg.status) }
 }
 
+const sensoryBlocks = (secs: Section[], a: Assessment): Block[] => {
+  const p = byPattern(secs, a.responses), z = secs.map(s => ({ title: s.title, t: tally(s.questions, a.responses) })), bars = (title: string, rows: { title: string; t: { points: number; of: number } }[]): Block => ({ t: 'bars', title, unit: '', max: Math.max(5, ...rows.map(x => x.t.of)), series: [{ name: a.label, color: V }], rows: rows.map(x => ({ label: `${x.title} (of ${x.t.of})`, values: [x.t.of ? x.t.points : null] })) })
+  return [bars('Four patterns', p), bars('Nine areas', z), { t: 'note', text: 'Each answer adds 1 (almost never) to 5 (nearly always). “I cannot say” adds nothing. More points mean “seen more often”, not good or bad. The totals are not compared with other children and are not a diagnosis.' }]
+}
 export function buildAssessmentDoc(db: DB, a: Assessment): Doc {
   const c = db.children.find(x => x.id === a.childId)!, t = db.templates.find(x => x.id === a.templateId)!, centre = db.centres.find(x => x.id === a.centreId)!, who = db.therapists.find(x => x.id === a.therapistId)
   const sc = sectionScores(a, t), secs = templateSections(t, a.templateVersion), text = (v: string): Block => v ? { t: 'text', key: '', text: v, source: `Recorded by ${who?.name ?? 'the assessor'}` } : { t: 'note', text: 'Not recorded.' }
   return {
-    title: 'Assessment report', subtitle: c.name, meta: [['Form', `${t.title}, version ${a.templateVersion}`], ['Type', a.label], ['Date', fmt(a.date)], ['Assessor', who?.name ?? 'Unassigned']], centre: centre.name, footer: centre.reportFooter, ref: `${a.id} v${a.templateVersion}`, draft: a.status !== 'completed',
+    title: 'Assessment report', subtitle: c.name, meta: [['Form', `${t.title}, version ${a.templateVersion}`], ['Type', a.label], ['Date', fmt(a.date)], ['Assessor', who?.name ?? 'Unassigned'], ...(a.by ? [['Answered by', `${a.by.name} (${a.by.relation.toLowerCase()})`] as [string, string]] : [])], centre: centre.name, footer: centre.reportFooter, ref: `${a.id} v${a.templateVersion}`, draft: a.status !== 'completed',
     sections: [
       { key: 'c', title: 'Child details', blocks: [{ t: 'kv', rows: [['Name', c.name], ['Child ID', c.id], ['Date of birth', `${fmt(c.dob)} (age ${age(c.dob, a.date ?? TODAY)})`], ['Languages', c.languages]] }] },
-      { key: 's', title: 'Scoring', blocks: sc.some(x => x.score !== null) ? [{ t: 'bars', title: 'Section totals', unit: '', max: Math.max(...sc.map(x => x.max)), series: [{ name: a.label, color: V }], rows: sc.filter(x => x.max).map(x => ({ label: `${x.title} (of ${x.max})`, values: [x.score] })) }, { t: 'note', text: 'Totals add 0 to 4 ratings on a centre-created form. They are not norm-referenced scores.' }] : [{ t: 'note', text: t.kind === 'licensed' ? 'Licensed instrument. Item content and scoring rules stay with the publisher; only recorded totals appear here.' : 'This is a qualitative form. No score applies.' }] },
+      { key: 's', title: 'Scoring', blocks: t.form === 'sensory' ? sensoryBlocks(secs, a) : sc.some(x => x.score !== null) ? [{ t: 'bars', title: 'Section totals', unit: '', max: Math.max(...sc.map(x => x.max)), series: [{ name: a.label, color: V }], rows: sc.filter(x => x.max).map(x => ({ label: `${x.title} (of ${x.max})`, values: [x.score] })) }, { t: 'note', text: 'Totals add 0 to 4 ratings on a centre-created form. They are not norm-referenced scores.' }] : [{ t: 'note', text: t.kind === 'licensed' ? 'Licensed instrument. Item content and scoring rules stay with the publisher; only recorded totals appear here.' : 'This is a qualitative form. No score applies.' }] },
       ...secs.map(s => ({ key: s.id, title: s.title, blocks: [{ t: 'table', head: ['Question', 'Response'], widths: [3, 2], rows: s.questions.map(q => [q.text, answerText(q.type, a.responses[q.id])]) } as Block, ...(a.notes[s.id] ? [text(a.notes[s.id])] : [])] })),
       { key: 'st', title: 'Strengths', blocks: [text(a.strengths)] }, { key: 'n', title: 'Areas needing support', blocks: [text(a.needs)] }, { key: 'r', title: 'Recommendations', blocks: [text(a.recommendations)] },
     ],

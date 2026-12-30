@@ -19,6 +19,7 @@ import { ProfileEdit, ProfilePage } from './pages/profile'
 import { CentreProfile, NotificationSettings, ReportTemplates, ScreenIndex, Security, Services, SessionSettings } from './pages/settings'
 import { UsersPage } from './pages/logins'
 import { Plans, blocked } from './pages/plans'
+import { Questionnaire } from './pages/sensory'
 import { EXPLORE } from './lib/mode'
 
 type R = { el: (p: string[]) => ReactNode; who?: 'owner' | 'admin' | 'therapist'; need?: Perm }
@@ -52,6 +53,7 @@ function Inside() {
   if (app.mustChange || name === 'reset-password' && !EXPLORE) return <Reset />
   // A parent may be looking at this one, so it has no menu, search or notifications.
   if (name === 'parent-view') return <ParentView key={params[0]} id={params[0]} />
+  if (name === 'questionnaire') return <Questionnaire key={params[0]} id={params[0]} />
   return <Shell>{ready ? <Guard key={hash + app.user.id + app.centreId}><div key={name}>{el}</div></Guard> : <Skeleton />}</Shell>
 }
 export function App() { const uid = useAuthed(), { name, params } = useRoute(), pub = !EXPLORE && PUBLIC[name]; return <>{pub ? pub(params) : uid ? <Inside key={uid} /> : <Login />}<Overlays /></> }
