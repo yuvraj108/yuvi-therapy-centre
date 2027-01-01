@@ -8,7 +8,7 @@ const to = async (p, h) => { await p.evaluate(h => { location.hash = h }, h); aw
 const main = p => p.locator('main, [role=main], body').last().innerText(), dlg = p => p.getByRole('dialog').last(), M = p => p.locator('main'), btn = (p, n) => M(p).getByRole('button', { name: n, exact: true })
 // True when the button can really be seen and pressed: not cut off by its box and not under something else.
 const clear = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return [[r.left + 4, r.top + 4], [r.right - 4, r.bottom - 4]].every(([x, y]) => e.contains(document.elementFromPoint(x, y))) })
-const store = async (p, f) => (await p.waitForTimeout(250), p.evaluate(`(() => { const s = JSON.parse(localStorage.getItem('yuvi.one.explore')); return (${f})(s.over ?? {}) })()`))
+const store = async (p, f) => (await p.waitForTimeout(250), p.evaluate(`(() => { const s = JSON.parse(localStorage.getItem('yuvi.two.explore')); return (${f})(s.over ?? {}) })()`))
 const T = {
   async filters(b) {
     const p = await open(b); await to(p, 'children'); const all = +(await M(p).innerText()).match(/(\d+) registered/)[1]; await btn(p, 'Filter').click(); const box = p.getByRole('group', { name: 'Filters', exact: true })

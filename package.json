@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/explore.cjs dist/index.html dist/explore/index.html && vite build --mode sensory",
     "build:single": "tsc --noEmit && vite build --mode single",
-    "publish:demo": "npm run build:single && node -e \"const f=require('fs');f.mkdirSync('docs/v1/login',{recursive:true});f.copyFileSync('dist-single/index.html','docs/v1/login/index.html')\" && node scripts/explore.cjs dist-single/index.html docs/v1/index.html",
+    "publish:demo": "npm run build:single && node -e \"const f=require('fs');f.mkdirSync('docs/v2/login',{recursive:true});f.copyFileSync('dist-single/index.html','docs/v2/login/index.html')\" && node scripts/explore.cjs dist-single/index.html docs/v2/index.html",
     "typecheck": "tsc --noEmit",
     "test:data": "node --experimental-strip-types --no-warnings scripts/check-data.ts",
     "test:e2e": "node scripts/e2e.cjs",
@@ -18,7 +18,8 @@
     "test:repeat": "node scripts/repeat.cjs",
     "test:sensory": "node scripts/sensory.cjs",
     "test:ux": "node scripts/ux.cjs",
-    "test:team": "node scripts/team.cjs"
+    "test:team": "node scripts/team.cjs",
+    "test:ot": "node scripts/ot.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",

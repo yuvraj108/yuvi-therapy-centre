@@ -18,7 +18,7 @@ export interface Category { id: string; centreId: string; name: string; short: s
 export type QType = 'rating' | 'yesno' | 'choice' | 'number' | 'text' | 'file'
 export interface Question { id: string; type: QType; text: string; required: boolean; options?: string[] }
 export interface Section { id: string; title: string; instructions: string; questions: Question[] }
-export interface Template { id: string; centreId: string; title: string; area: string; kind: 'centre' | 'licensed'; version: number; status: 'draft' | 'published' | 'archived'; createdBy: string; updated: string; scoring: 'section totals' | 'none'; sections: Section[]; catIds: string[]; previous?: { version: number; updated: string; sections: Section[] }[] }
+export interface Template { id: string; centreId: string; title: string; area: string; kind: 'centre' | 'licensed'; version: number; status: 'draft' | 'published' | 'archived'; createdBy: string; updated: string; scoring: 'section totals' | 'none'; sections: Section[]; catIds: string[]; previous?: { version: number; updated: string; sections: Section[] }[]; /** Set when the form has its own pages, built in `src/lib/ot`. */ form?: 'ot' }
 export interface Assessment { id: string; centreId: string; childId: string; templateId: string; templateVersion: number; catId: string; therapistId: string; label: string; due: string; date?: string; status: 'pending' | 'in progress' | 'completed'; responses: Record<string, string | number>; notes: Record<string, string>; strengths: string; needs: string; recommendations: string }
 export type GoalStatus = 'active' | 'achieved' | 'paused' | 'revised'
 export interface Goal { id: string; centreId: string; childId: string; catId: string; therapistId: string; title: string; desc: string; method: 'percent' | 'level'; baseline: number; target: number; reviewWeeks: number; status: GoalStatus; created: string; closed?: string; version: number; history: { date: string; by: string; text: string }[] }
@@ -51,7 +51,9 @@ export type Block =
   | { t: 'kv'; rows: [string, string][] }
   | { t: 'text'; key: string; text: string; source: string }
   | { t: 'table'; head: string[]; rows: string[][]; widths?: number[] }
-  | { t: 'bars'; title: string; unit: string; max: number; series: { name: string; color: string }[]; rows: { label: string; values: (number | null)[] }[] }
+  | { t: 'bars'; title: string; unit: string; max: number; series: { name: string; color: string }[]; /** Values are shares of 1, and each row says its own total in `show`. */ share?: boolean; rows: { label: string; values: (number | null)[]; show?: string }[] }
+  | { t: 'head'; text: string }
+  | { t: 'img'; src: string; alt: string }
   | { t: 'list'; items: string[] }
   | { t: 'note'; text: string }
 export interface Doc { title: string; subtitle: string; meta: [string, string][]; sections: { key: string; title: string; blocks: Block[] }[]; footer: string; centre: string; ref: string; draft: boolean }

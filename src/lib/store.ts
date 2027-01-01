@@ -11,8 +11,8 @@ import { daysUntil, needsNotes, noOutcome, reportName, reportsDue, weekDue, week
 import type { Audit, Centre, Coll, DB, Message, Permissions, Session, Settings, User } from './types.ts'
 
 export interface State { v?: number; db: DB; perms: Record<string, Permissions>; read: string[]; userId: string | null; centreId: string; drafts: Record<string, unknown>; recent: string[]; creds: Record<string, Cred>; locks: Record<string, { n: number; at: number }>; asks: string[] }
-// Its own place in the browser, so this version and the first one never touch each other’s records.
-const KEY = EXPLORE ? 'yuvi.one.explore' : 'yuvi.one', base = seed()
+// Its own place in the browser, so this version and the earlier ones never touch each other’s records.
+const KEY = EXPLORE ? 'yuvi.two.explore' : 'yuvi.two', base = seed()
 export const isSample = (centreId: string) => base.db.centres.some(c => c.id === centreId)
 const baseMap = Object.fromEntries(Object.entries(base.db).map(([k, l]) => [k, new Map((l as { id: string }[]).map(x => [x.id, x]))])) as Record<Coll, Map<string, unknown>>
 const fresh = (): State => ({ db: base.db, perms: base.perms, read: [], userId: EXPLORE ? 'U01' : null, centreId: 'YC1', drafts: {}, recent: [], creds: SEED_CREDS, locks: {}, asks: [] })
@@ -100,7 +100,7 @@ export function signOut() { log('login', 'Signed out'); set({ userId: null }) }
 
 export function createCentre(c: Omit<Centre, 'id'>, s: Partial<Settings>, cats: string[]) {
   const id = newId('YC'), pre = id + '-', u = me()
-  put('centres', { ...c, id }); put('settings', { ...makeSettings(id), ...s, id }); put('categories', ...makeCategories(id, pre).map(k => ({ ...k, active: cats.includes(k.name) }))); put('templates', ...makeTemplates(id, pre).filter(t => t.kind === 'centre'))
+  put('centres', { ...c, id }); put('settings', { ...makeSettings(id), ...s, id }); put('categories', ...makeCategories(id, pre).map(k => ({ ...k, active: cats.includes(k.name) }))); put('templates', ...makeTemplates(id, pre).filter(t => t.kind === 'centre' && t.status !== 'archived'))
   put('rooms', { id: newId('R'), centreId: id, name: 'All staff', all: true, members: [], by: u?.id ?? '', at: stamp() })
   if (u) patch('users', u.id, { centreIds: [...u.centreIds, id] })
   log('record change', `Created centre ${c.name}`); return id

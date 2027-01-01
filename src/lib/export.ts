@@ -55,15 +55,17 @@ export function pdf(d: Doc): Blob {
       else if (b.t === 'text') { para(b.text); font(8, false, SOFT); need(5); p.text(t(b.source), M, y + 2.4); y += 5 }
       else if (b.t === 'list') b.items.forEach(i => para('• ' + i))
       else if (b.t === 'note') para(b.text, 8.5, SOFT)
+      else if (b.t === 'head') { need(26); y += 1; font(10.5, true, '#43389A'); p.text(t(b.text), M, y + 3.6); y += 6 }
+      else if (b.t === 'img') { const q = p.getImageProperties(b.src), h = CW * q.height / q.width; need(h + 7); font(8.5, false, SOFT); p.text(t(b.alt), M, y + 3); p.addImage(b.src, 'PNG', M, y + 5, CW, h); p.setDrawColor(...rgb(LINE)); p.rect(M, y + 5, CW, h); y += h + 7 }
       else if (b.t === 'table') {
         const u = b.widths ?? b.head.map(() => 1), tot = u.reduce((a, c) => a + c, 0), w = u.map(x => x / tot * CW)
         const row = (r: string[], head: boolean) => { font(8.5, head); const c = r.map((v, i) => p.splitTextToSize(t(v), w[i] - 3) as string[]), h = Math.max(...c.map(x => x.length)) * 4 + 3; if (y + h > B) { p.addPage(); y = M + 4; if (!head) row(b.head, true) } if (head) { fill('#F3F0FF'); p.rect(M, y, CW, h, 'F') } font(8.5, head); let x = M; c.forEach((v, i) => { p.text(v, x + 1.5, y + 4.4); x += w[i] }); y += h; p.setDrawColor(...rgb(LINE)); p.setLineWidth(.2); p.line(M, y, W - M, y) }
-        row(b.head, true); b.rows.forEach(r => row(r, false)); y += 3
+        need(18); row(b.head, true); b.rows.forEach(r => row(r, false)); y += 3
       } else {
         const bh = b.series.length > 2 ? 3 : 3.6, rh = b.series.length * (bh + .8) + 4
         need(14 + rh); font(9.5, true); p.text(t(b.title), M, y + 3.4); y += 6.5
         let x = M; b.series.forEach(s => { fill(s.color); p.rect(x, y, 3, 3, 'F'); font(8, false, SOFT); p.text(t(s.name), x + 4.4, y + 2.6); x += p.getTextWidth(t(s.name)) + 11 }); y += 6
-        for (const r of b.rows) { need(rh); font(8.5); p.text((p.splitTextToSize(t(r.label), 48) as string[]).slice(0, 2), M, y + 3); r.values.forEach((v, i) => { const yy = y + i * (bh + .8); font(8, false, v === null ? SOFT : INK); if (v === null) p.text('No data', M + 52, yy + 2.6); else { const l = Math.max(.6, v / b.max * (CW - 70)); fill(b.series[i].color); p.rect(M + 52, yy, l, bh, 'F'); p.text(`${v}${b.unit}`, M + 53.5 + l, yy + 2.7) } }); y += rh }
+        for (const r of b.rows) { need(rh); font(8.5); p.text((p.splitTextToSize(t(r.label), 48) as string[]).slice(0, 2), M, y + 3); r.values.forEach((v, i) => { const yy = y + i * (bh + .8); font(8, false, v === null ? SOFT : INK); if (v === null) p.text('No data', M + 52, yy + 2.6); else { const l = Math.max(.6, v / b.max * (CW - 70)); fill(b.series[i].color); p.rect(M + 52, yy, l, bh, 'F'); p.text(r.show ?? `${v}${b.unit}`, M + 53.5 + l, yy + 2.7) } }); y += rh }
         y += 1
       }
       y += 1.5

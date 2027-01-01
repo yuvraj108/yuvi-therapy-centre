@@ -1,5 +1,7 @@
 // Derived metrics. Nothing here is stored: every summary is recomputed from session,
 // goal and assessment records, so weekly, monthly and quarterly figures always agree.
+import { otScores } from './ot/form.ts'
+import { otDoc } from './ot/doc.ts'
 import type { Level, Therapist, Activity, Assessment, Block, Child, DB, Doc, Goal, Report, ReportType, Session, Template } from './types.ts'
 import { TODAY, NOW, addDays, addMonths, age, diffDays, fmt, fmtS, mins, monthEnd, monthName, monthShort, monthStart, quarterEnd, quarterLabel, quarterStart, range, weekStart } from './date.ts'
 
@@ -63,7 +65,7 @@ export const goalNow = (sessions: Session[], g: Goal, at = TODAY) => { const e =
 
 /* Assessments */
 export interface SectionScore { title: string; score: number | null; max: number; answered: number; total: number }
-export const sectionScores = (a: Assessment, t: Template): SectionScore[] => templateSections(t, a.templateVersion).map(s => {
+export const sectionScores = (a: Assessment, t: Template): SectionScore[] => t.form === 'ot' ? otScores(a.responses) : templateSections(t, a.templateVersion).map(s => {
   const r = s.questions.filter(q => q.type === 'rating'), got = r.filter(q => a.responses[q.id] !== undefined)
   return { title: s.title, score: t.scoring === 'none' || !r.length || got.length < r.length ? null : got.reduce((n, q) => n + +a.responses[q.id], 0), max: r.length * 4, answered: s.questions.filter(q => a.responses[q.id] !== undefined && a.responses[q.id] !== '').length, total: s.questions.length }
 })
@@ -166,6 +168,7 @@ export function buildReport(db: DB, cfg: ReportCfg): Doc {
         const t = db.templates.find(x => x.id === tid)!, xs = done.filter(x => x.templateId === tid), A = xs[0], B = xs.length > 1 ? xs.at(-1)! : null
         const sa = sectionScores(A, t), sb = B && sectionScores(B, t)
         if (t.scoring === 'none' || t.kind === 'licensed') out.push({ t: 'kv', rows: [[t.title, `Completed ${fmt((B ?? A).date)} by ${who((B ?? A).therapistId)}. ${t.kind === 'licensed' ? 'Licensed instrument: see the source record form.' : 'Qualitative form: no score applies.'}`]] })
+        else if (t.form) out.push({ t: 'table', head: [t.title, ...(B ? [A, B] : [A]).map(x => fmt(x.date))], rows: sa.map((s, i) => [s.title, ...[s, ...(sb ? [sb[i]] : [])].map(z => z.score === null ? 'Not rated' : `${z.score} of ${z.max}`)]) })
         else out.push({ t: 'bars', title: `${t.title}: section totals out of ${sa[0].max}`, unit: '', max: Math.max(...sa.map(s => s.max)), series: B ? [{ name: `${A.label}, ${fmt(A.date)}`, color: P }, { name: `${B.label}, ${fmt(B.date)}`, color: V }] : [{ name: `${A.label}, ${fmt(A.date)}`, color: V }], rows: sa.map((s, i) => ({ label: s.title, values: B ? [s.score, sb![i]?.score ?? null] : [s.score] })) })
         if (!B) out.push({ t: 'note', text: 'Baseline only. There is no reassessment on this form to compare with yet.' })
       }
@@ -198,7 +201,8 @@ export function buildReport(db: DB, cfg: ReportCfg): Doc {
   return { title: `${cfg.type[0].toUpperCase() + cfg.type.slice(1)} progress report`, subtitle: c.name, meta: [['Child ID', c.id], ['Period', periodLabel(cfg.type, cfg.start, cfg.end)], ['Version', String(cfg.version)], ['Status', (cfg.status === 'finalized' ? 'Finalised' : cfg.status[0].toUpperCase() + cfg.status.slice(1))]], sections: keys.map(([key, title]) => ({ key, title: key === 'next' && cfg.type === 'monthly' ? 'Next steps' : title, blocks: S[key]() })), footer: centre.reportFooter, centre: set.reportHeader || centre.name, ref: `${cfg.id} v${cfg.version}`, draft: !['approved', 'finalized'].includes(cfg.status) }
 }
 
-export function buildAssessmentDoc(db: DB, a: Assessment): Doc {
+export function buildAssessmentDoc(db: DB, a: Assessment, family = false): Doc {
+  if (db.templates.find(x => x.id === a.templateId)?.form === 'ot') return otDoc(db, a, family)
   const c = db.children.find(x => x.id === a.childId)!, t = db.templates.find(x => x.id === a.templateId)!, centre = db.centres.find(x => x.id === a.centreId)!, who = db.therapists.find(x => x.id === a.therapistId)
   const sc = sectionScores(a, t), secs = templateSections(t, a.templateVersion), text = (v: string): Block => v ? { t: 'text', key: '', text: v, source: `Recorded by ${who?.name ?? 'the assessor'}` } : { t: 'note', text: 'Not recorded.' }
   return {

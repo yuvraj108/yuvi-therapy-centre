@@ -1,10 +1,10 @@
 # YUVi therapy centre
 
-**Version 1, explore without a login: https://yuvraj108.github.io/yuvi-therapy-centre/v1/**
+**Version 2, explore without a login: https://yuvraj108.github.io/yuvi-therapy-centre/v2/**
 
-**Version 1, with logins: https://yuvraj108.github.io/yuvi-therapy-centre/v1/login/** (all people are made up)
+**Version 2, with logins: https://yuvraj108.github.io/yuvi-therapy-centre/v2/login/** (all people are made up)
 
-The version before it is kept as it was: [with logins](https://yuvraj108.github.io/yuvi-therapy-centre/) and [explore](https://yuvraj108.github.io/yuvi-therapy-centre/explore/).
+Earlier versions are kept as they were: version 1 [explore](https://yuvraj108.github.io/yuvi-therapy-centre/v1/) and [with logins](https://yuvraj108.github.io/yuvi-therapy-centre/v1/login/), and the one before it [with logins](https://yuvraj108.github.io/yuvi-therapy-centre/) and [explore](https://yuvraj108.github.io/yuvi-therapy-centre/explore/).
 
 A clickable prototype of a therapy centre management system: 57 screens, sample data for 46 children and 10 therapists.
 
@@ -40,9 +40,20 @@ Each fact has one home; other pages link to it. `npm run test:repeat` opens the 
 
 Migration `0008_levels_attendance_chat.sql` holds the same rules for the database.
 
+## Occupational therapy assessment
+
+Every occupational therapist starts the same form: five pages, twelve sections (`src/pages/ot.tsx`). `src/lib/ot/form.ts` is the one list of questions; the form, the results, the report and the PDF all read it. The older sensory and fine motor forms are archived: finished results still open, new ones cannot be started.
+
+- The child's details come from the record. Answers save as you type. Only consent, complaints, strengths, the safety check, a short-term goal, home advice and the signature are required.
+- Results are counts and points, never percentages or standard scores. Blank and N/A rows are left out.
+- The family copy of the report leaves out the safety check, staff notes and the family tree.
+- **Sensory Profile 2** (Pearson) and **M-CHAT-R/F** (Robins, Fein and Barton) are record-only: totals or a score, no questions. Putting the questions in software needs the owners' licence.
+
+Migration `0009_ot_assessment.sql` adds the form marker and stops new assessments on forms that are not published. `npm run test:ot` fills in and submits the whole form.
+
 ## Explore version and plans
 
-`docs/v1/index.html` is the same app with one meta tag. It opens on the sample centre, and **View as** switches between roles. Adding a child, a therapist, a login or a centre opens the plans (`src/pages/plans.tsx`, limits in `src/lib/mode.ts`). **Start free** makes an empty centre in this browser with room for 3 children and 3 therapists.
+`docs/v2/index.html` is the same app with one meta tag. It opens on the sample centre, and **View as** switches between roles. Adding a child, a therapist, a login or a centre opens the plans (`src/pages/plans.tsx`, limits in `src/lib/mode.ts`). **Start free** makes an empty centre in this browser with room for 3 children and 3 therapists.
 
 No payment is connected. The limits run in the browser, so they show the behaviour only; a live system must check them on the server.
 
@@ -86,7 +97,7 @@ The report text is English only. The font covers Latin letters, so Hindi and Mar
 
 ## Publish
 
-`npm run publish:demo` builds the whole app into one file, `docs/v1/login/index.html`, and the explore version, `docs/v1/index.html`. It does not touch the earlier version in `docs/index.html` and `docs/explore`, or the sensory tool in `docs/sensory`. Commit and push it, and the workflow in `.github/workflows` puts it on GitHub Pages.
+`npm run publish:demo` builds the whole app into one file, `docs/v2/login/index.html`, and the explore version, `docs/v2/index.html`. It does not touch `docs/v1`, the earlier version in `docs/index.html` and `docs/explore`, or the sensory tool in `docs/sensory`. Commit and push it, and the workflow in `.github/workflows` puts it on GitHub Pages.
 
 ## Tests
 

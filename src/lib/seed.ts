@@ -1,6 +1,8 @@
 // Fictional sample centre. Deterministic: the same data is generated on every load.
 import { AGES, BODIES } from './people.ts'
 import { sampleChats, sampleLevels, sampleStaffDays } from './sample-team.ts'
+import { otTemplate } from './ot/form.ts'
+import { otHalf, otSample } from './ot/sample.ts'
 import { goalTrend } from './logic.ts'
 import type { Profile, Activity, Assessment, Assignment, Audit, Category, Child, DB, DocFile, Goal, Permissions, Question, Report, Section, Session, Settings, Template, Therapist, User, FamilyReport, PartKey, ProfilePart } from './types.ts'
 import { TODAY, addDays, addMonths, diffDays, dow, fmt, monthEnd, monthStart, quarterStart, weekStart } from './date.ts'
@@ -140,19 +142,19 @@ export function makeTemplates(centreId: string, pre = ''): Template[] {
   qn = 0
   const t = (id: string, title: string, area: string, cats: string, by: string, updated: string, sections: Section[], o: Partial<Template> = {}): Template => ({ id: pre + id, centreId, title, area, kind: 'centre', version: 1, status: 'published', createdBy: by, updated, scoring: 'section totals', sections, catIds: cats.split(',').map(c => pre + c), ...o })
   const list = [
-    t('T1', 'Sensory processing checklist', 'Sensory', 'OT', 'Ananya Kulkarni', '2026-06-10', [sec('Touch and texture', 'Rate what you observe during play with mixed materials.', ['Accepts light touch on the hands', 'Explores wet or sticky materials', 'Tolerates clothing changes', 'Y:Avoids specific textures at mealtimes']), sec('Movement', 'Use the swing and the floor mat.', ['Enjoys being moved or lifted', 'Regulates after vigorous movement', 'Moves safely around obstacles']), sec('Sound and sight', 'Observe in the main therapy room.', ['Stays settled with background noise', 'Tracks a moving object', 'Copes with bright or busy rooms', 'T:Triggers noted by the family'])], { version: 2 }),
-    t('T2', 'Fine motor skills review', 'Fine motor', 'OT', 'Vikram Shetty', '2026-05-22', [sec('Grasp', 'Offer crayons, beads and blocks.', ['Uses a pincer grasp', 'Holds a crayon with fingers', 'Stacks six blocks']), sec('Two-hand skills', 'Offer paper, scissors and lacing.', ['Holds paper while drawing', 'Snips with scissors', 'Threads three beads', 'M:Preferred hand||Left/Right/Not established'])]),
+    t('T1', 'Sensory processing checklist', 'Sensory', 'OT', 'Ananya Kulkarni', '2026-06-10', [sec('Touch and texture', 'Rate what you observe during play with mixed materials.', ['Accepts light touch on the hands', 'Explores wet or sticky materials', 'Tolerates clothing changes', 'Y:Avoids specific textures at mealtimes']), sec('Movement', 'Use the swing and the floor mat.', ['Enjoys being moved or lifted', 'Regulates after vigorous movement', 'Moves safely around obstacles']), sec('Sound and sight', 'Observe in the main therapy room.', ['Stays settled with background noise', 'Tracks a moving object', 'Copes with bright or busy rooms', 'T:Triggers noted by the family'])], { version: 2, status: 'archived' }),
+    t('T2', 'Fine motor skills review', 'Fine motor', 'OT', 'Vikram Shetty', '2026-05-22', [sec('Grasp', 'Offer crayons, beads and blocks.', ['Uses a pincer grasp', 'Holds a crayon with fingers', 'Stacks six blocks']), sec('Two-hand skills', 'Offer paper, scissors and lacing.', ['Holds paper while drawing', 'Snips with scissors', 'Threads three beads', 'M:Preferred hand||Left/Right/Not established'])], { status: 'archived' }),
     t('T3', 'Communication profile', 'Communication', 'ST', 'Rohan Iyer', '2026-06-18', [sec('Understanding', 'Give each direction once, without gestures.', ['Responds to simple questions', 'Follows one-step directions', 'Follows two-step directions', 'Identifies common objects']), sec('Expression', 'Use free play and picture naming.', ['Names familiar objects', 'Combines two words', 'Asks for help', 'M:Main way of communicating||Speech/Gestures/Pictures/Device']), sec('Social use of language', 'Observe a shared activity.', ['Greets familiar people', 'Takes turns in talk', 'Stays on a shared topic', 'T:Languages heard at home'])], { version: 2 }),
     t('T4', 'Learning readiness review', 'Cognitive', 'SE', 'Sunita Bhosale', '2026-04-30', [sec('Attention and memory', 'Use the table corner with few distractions.', ['Attends to an adult-led task', 'Recalls three items', 'Finishes a short task']), sec('Early learning', 'Use letter and number cards.', ['Names letters', 'Counts with one-to-one matching', 'Sorts by two features', 'N:Minutes on task before a break'])]),
     t('T5', 'Gross motor screen', 'Gross motor', 'PT', 'Joel Mathew', '2026-05-05', [sec('Balance', 'Use the marked floor line. Stand within reach.', ['Stands on one leg', 'Walks along a line', 'Stops and turns safely']), sec('Coordination', 'Use a size 3 ball.', ['Kicks a rolling ball', 'Catches with two hands', 'Jumps with both feet', 'Y:Tires within ten minutes'])]),
     t('T6', 'Social play observation', 'Social skills', 'ABA', 'Arvind Nair', '2026-06-02', [sec('Joining in', 'Observe ten minutes of group play.', ['Shows interest in peers', 'Shares materials', 'Responds to a peer’s invitation']), sec('Playing together', 'Offer a simple turn-taking game.', ['Waits for a turn', 'Follows simple rules', 'Recovers after losing'])]),
     t('T7', 'Behaviour observation record', 'Behavioural observations', 'ABA', 'Meghna Rao', '2026-03-28', [sec('Observation', 'Describe what you see. Avoid interpretation.', ['T:What happened just before', 'T:What the child did', 'T:What happened next', 'M:How often this was seen||Once/A few times/Often']), sec('Context', 'Note the setting.', ['Y:Child was unwell or tired', 'T:People and activity at the time'])], { scoring: 'none' }),
-    t('T8', 'Daily living skills checklist', 'Adaptive skills', 'OT,SE', 'Farah Siddiqui', '2026-06-25', [sec('Self-care', 'Ask the guardian and confirm by observation.', ['Eats with a spoon', 'Washes and dries hands', 'Puts on a shirt', 'Uses the toilet with reminders']), sec('Home and community', 'Ask the guardian.', ['Puts toys away', 'Follows a morning routine', 'Stays close in public places'])]),
+    t('T8', 'Daily living skills checklist', 'Adaptive skills', 'SE', 'Farah Siddiqui', '2026-06-25', [sec('Self-care', 'Ask the guardian and confirm by observation.', ['Eats with a spoon', 'Washes and dries hands', 'Puts on a shirt', 'Uses the toilet with reminders']), sec('Home and community', 'Ask the guardian.', ['Puts toys away', 'Follows a morning routine', 'Stays close in public places'])]),
     t('T9', 'Standardised adaptive behaviour scale', 'Adaptive skills', 'ABA,SE', 'Publisher (licensed)', '2026-02-14', [sec('Recorded totals', 'Administer with the publisher’s printed form. Enter totals only; do not copy items here.', ['N:Raw total from the printed form', 'N:Standard score from the manual', 'F:Scanned record form'])], { kind: 'licensed', scoring: 'none' }),
     t('T10', 'Mealtime skills review', 'Adaptive skills', 'OT', 'Farah Siddiqui', '2026-12-08', [sec('At the table', 'Observe one snack.', ['Sits for the meal', 'Tries a new food', 'Chews and swallows safely'])], { status: 'draft' }),
   ]
   for (const x of list) if (x.version === 2) x.previous = [{ version: 1, updated: '2025-11-12', sections: x.sections.map(s => ({ ...s, questions: s.questions.filter(z => z.type === 'rating') })) }]
-  return list
+  return [...list, otTemplate(centreId, pre)]
 }
 
 export function seed(): { db: DB; perms: Record<string, Permissions> } {
@@ -285,6 +287,8 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
     all.forEach((z, i) => { if (state === 'pending' || (state === 'in progress' && i > all.length / 2)) return; res[z.id] = z.type === 'rating' ? Math.min(4, base?.[z.id] !== undefined ? +base[z.id] + (r() < .55 ? 1 : 0) : int(0, 2)) : z.type === 'yesno' ? pick(['Yes', 'No']) : z.type === 'choice' ? pick(z.options!) : z.type === 'number' ? int(4, 14) : pick(['As described by the guardian at intake.', 'Mostly in the evening.', c.languages]) })
     const o = areas(t, res), done = state === 'completed'
     const a: Assessment = { id: `E${String(++sn).padStart(3, '0')}`, centreId: C, childId: c.id, templateId: tid, templateVersion: t.version, catId: k, therapistId: assignments.find(x => x.childId === c.id && x.catId === k)!.therapistId, label, due: date, status: state, ...(state === 'pending' ? {} : { date }), responses: res, notes: done ? { [t.sections[0].id]: 'Settled well in the room and took part with short breaks.' } : {}, strengths: done ? `${o[0].s.title} is the strongest area on this form.` : '', needs: done ? `${o.at(-1)!.s.title} needs the most support.` : '', recommendations: done ? `Focus next goals on ${o.at(-1)!.s.title.toLowerCase()} and repeat this form in three months.` : '' }
+    // Occupational therapy now uses one full form. Finished checks keep the older form they were made on.
+    if (k === 'OT' && !done) Object.assign(a, { templateId: 'T11', templateVersion: 1, responses: state === 'pending' ? {} : otHalf(c, label), notes: {} })
     assessments.push(a); return res
   }
   children.forEach((c, i) => c.catIds.forEach((k, j) => {
@@ -298,6 +302,7 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
     }
   }))
   assess(children[2], 'ABA', 'T7', 'Behaviour observation', '2026-10-21'); assess(children[14], 'ABA', 'T7', 'Behaviour observation', '2026-11-04')
+  assessments.push(otSample(children[18], C))
 
   /* Documents */
   let dn = 0
