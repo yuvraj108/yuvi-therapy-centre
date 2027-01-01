@@ -13,6 +13,7 @@ import { GoalList } from './goals'
 
 import { ChildAssess, ChildReports, ChildSessions, Docs } from './children'
 import { AreaChange, Fact, Feelings, GoalIcon, HelpMonths, Ico, NextIdeas, NoteTiles, Picture, SessionPicture, VisitDots, Works, step, useSeen, type Seen } from '../ui/visual'
+import { FamilyAttendance } from './attendance'
 import type { Glyph } from '../lib/family/glyphs'
 import type { Child, Goal, PartKey, ProfilePart, Session } from '../lib/types'
 
@@ -193,6 +194,7 @@ function ForParents({ c, leave }: { c: Child; leave: () => void }) {
     {won.length > 0 && <Tile w={{ title: 'Goals reached', g: 'flag', ink: '#8A5A00', bg: '#FBF7EC' }}><ul className="space-y-2">{won.map(g => <li key={g.id} className="flex items-center gap-3 rounded-xl bg-white p-3"><GoalIcon title={g.title} color="#8A5A00" size={40} /><span className="leading-snug"><b className="block font-semibold">{g.desc}</b><span className="text-sm text-soft">{fmt(g.closed)}</span></span></li>)}</ul></Tile>}
     {m.length > 0 && <section className="rounded-2xl border border-line p-5"><h2 className="text-lg font-semibold">What changed in 3 months</h2><p className="mb-4 text-sm text-soft">A longer bar means more tries work, or the child needs less help. “Pointing” and “Reminding” say how we help.</p><Moves list={m} plain /></section>}
     {act.length > 0 && <section className="rounded-2xl border border-line p-5"><h2 className="mb-4 text-lg font-semibold">What we are working on now</h2><ul className="space-y-6">{act.map(g => <li key={g.id}><GoalLine g={g} l={l} plain /></li>)}</ul></section>}
+    <FamilyAttendance id={c.id} />
     <P k="needs" title={`${name} still needs help with`} /><P k="home" title="Try this at home" /><P k="family" title="What you told us matters" /><P k="next" />
     <section className="grid gap-4 sm:grid-cols-2"><div className="rounded-2xl bg-canvas p-5"><h2 className="font-semibold">Next review</h2><p className="mt-1 text-xl font-semibold">{fmt(c.reviewDue)}</p></div><div className="rounded-2xl bg-canvas p-5"><h2 className="font-semibold">Ask us anything</h2><ul className="mt-1">{team.map(x => <li key={x.id}>{L.th(x.therapistId)}, {L.cat(x.catId)?.name.toLowerCase()}</li>)}</ul></div></section></div></div>
 }

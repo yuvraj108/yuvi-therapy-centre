@@ -1,6 +1,6 @@
 // Derived metrics. Nothing here is stored: every summary is recomputed from session,
 // goal and assessment records, so weekly, monthly and quarterly figures always agree.
-import type { Therapist, Activity, Assessment, Block, Child, DB, Doc, Goal, Report, ReportType, Session, Template } from './types.ts'
+import type { Level, Therapist, Activity, Assessment, Block, Child, DB, Doc, Goal, Report, ReportType, Session, Template } from './types.ts'
 import { TODAY, NOW, addDays, addMonths, age, diffDays, fmt, fmtS, mins, monthEnd, monthName, monthShort, monthStart, quarterEnd, quarterLabel, quarterStart, range, weekStart } from './date.ts'
 
 export const documented = (s: Session) => s.status === 'completed' && (s.doc === 'submitted' || s.doc === 'review' || s.doc === 'amending')
@@ -73,6 +73,10 @@ export const answerText = (type: string, v: string | number | undefined) => v ==
 
 /* Schedule */
 export const overlaps = (a: { date: string; start: string; dur: number }, b: { date: string; start: string; dur: number }) => a.date === b.date && mins(a.start) < mins(b.start) + b.dur && mins(b.start) < mins(a.start) + a.dur
+/** How much help a child needs. Chosen by a person; never worked out from scores. */
+export const LEVEL: Record<Level, string> = { high: 'High support', medium: 'Medium support', mild: 'Mild support' }
+/** True when nothing is chosen, or when one of the values is among the chosen ones. */
+export const hit = (chosen: string[] | undefined, ...x: (string | undefined)[]) => !chosen?.length || x.some(v => v !== undefined && chosen.includes(v))
 export const live = (s: Session) => s.status !== 'cancelled' && s.status !== 'rescheduled'
 export function conflictsFor(sessions: Session[], x: { id?: string; date: string; start: string; dur: number; therapistId: string; childId: string }) {
   return sessions.filter(s => s.id !== x.id && live(s) && overlaps(s, x) && (s.therapistId === x.therapistId || s.childId === x.childId))

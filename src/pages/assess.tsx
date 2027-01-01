@@ -1,14 +1,14 @@
 // Screens 23–29: assessment dashboard, library, builder, workspace, results, history, report
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, BookOpenCheck, CheckCircle2, ClipboardCheck, Copy, Download, Eye, FileText, Layers, Lock, Plus, RefreshCw, Save, Send, ThumbsUp, Trash2, LifeBuoy, Lightbulb } from 'lucide-react'
-import { RequiredNote, useLeaveGuard, Badge, Bar, Button, Card, Chips, Empty, Field, FileDrop, Filters, IconButton, Input, Area, KV, Modal, Note, Page, Person, SearchBox, Select, Stepper, Table, Toggle, confirmDo, cx, toast } from '../ui/kit'
+import { RequiredNote, useLeaveGuard, Badge, Bar, Button, Card, Chips, Empty, Field, FileDrop, Filters, IconButton, Input, Area, KV, Modal, Note, Page, Person, SearchBox, Select, Stepper, Table, Toggle, confirmDo, cx, toast, FilterBar, type Picks } from '../ui/kit'
 import { ChartCard } from '../ui/charts'
 import { useSaveFailed, get, log, newId, patch, put, useApp } from '../lib/store'
 import { TODAY, addMonths, fmt, monthEnd, monthShort, monthStart } from '../lib/date'
-import { RATING, answerText, buildAssessmentDoc, sectionScores, templateSections } from '../lib/logic'
+import { RATING, answerText, buildAssessmentDoc, sectionScores, templateSections, hit } from '../lib/logic'
 import type { Assessment, QType, Question, Section, Template } from '../lib/types'
 import { A, go } from '../router'
-import { CatTag, Denied, Missing, childCrumbs, saveAs, useLook } from '../common'
+import { CatTag, Denied, Missing, childCrumbs, saveAs, useLook, levelOf, useGroups } from '../common'
 import { pdf } from '../lib/export'
 import { DocView } from './reports'
 
@@ -19,9 +19,10 @@ export function AssessList({ list, hideChild, size = 8 }: { list: Assessment[]; 
   return <Table rows={list} size={size} init={['d', -1]} onRow={a => go(to(a))} empty={<Empty icon={ClipboardCheck} title="No assessments here" text="Start one to record a baseline." action={app.can('assess') && <Button v="soft" to="assessments--new">New assessment</Button>} />} cols={[...(hideChild ? [] : [{ key: 'c', label: 'Child', sort: (a: Assessment) => L.ch(a.childId), cell: (a: Assessment) => <Person size={30} name={L.ch(a.childId)} to={`child--${a.childId}--assessments`} /> }]), { key: 't', label: 'Assessment', sort: a => L.tpl(a.templateId)?.title ?? '', cell: a => <span><A to={to(a)} className="font-medium hover:text-brand hover:underline">{L.tpl(a.templateId)?.title}</A><span className="block text-[13px] text-soft">{a.label}</span></span> }, { key: 'k', label: 'Therapy', cell: a => <CatTag id={a.catId} short />, hide: 'xl' }, { key: 'w', label: 'Assessor', cell: a => L.th(a.therapistId), hide: 'lg' }, { key: 'd', label: 'Date', sort: a => a.date && a.status === 'completed' ? a.date : a.due, cell: a => <span className="whitespace-nowrap">{a.status === 'completed' ? fmt(a.date) : `Due ${fmt(a.due)}`}</span> }, { key: 's', label: 'Status', sort: a => state(a), cell: a => <Badge>{state(a)}</Badge> }]} />
 }
 export function Assessments({ mode, child }: { mode?: string; child?: string }) {
-  const app = useApp(), { db } = app, l = db.assessments, done = l.filter(a => a.status === 'completed').sort((a, b) => b.date!.localeCompare(a.date!)), open = l.filter(a => a.status !== 'completed'), [form, setForm] = useState(mode === 'new'), months = Array.from({ length: 6 }, (_, i) => addMonths(monthStart(TODAY), i - 5))
+  const app = useApp(), { db } = app, L = useLook(), [q, setQ] = useState(''), [f, setF] = useState<Picks>({}), groups = [...useGroups({ who: true }), { key: 'd', label: 'Due', options: ['Overdue', 'This month', 'Later'] }], l = db.assessments.filter(a => (!q || (L.ch(a.childId) + (L.tpl(a.templateId)?.title ?? '')).toLowerCase().includes(q.toLowerCase())) && hit(f.cat, a.catId) && hit(f.th, a.therapistId) && hit(f.lv, levelOf(L.child(a.childId))) && (!f.d?.length || a.status !== 'completed' && hit(f.d, a.due < TODAY ? 'Overdue' : a.due <= monthEnd(TODAY) ? 'This month' : 'Later'))), done = l.filter(a => a.status === 'completed').sort((a, b) => b.date!.localeCompare(a.date!)), open = l.filter(a => a.status !== 'completed'), [form, setForm] = useState(mode === 'new'), months = Array.from({ length: 6 }, (_, i) => addMonths(monthStart(TODAY), i - 5))
   useEffect(() => setForm(mode === 'new'), [mode])
   return <Page title="Assessments" actions={<><Button icon={Layers} to="assessment-library">Library</Button>{app.can('assess') && <Button v="primary" icon={Plus} onClick={() => setForm(true)}>New assessment</Button>}</>}>
+    <FilterBar q={q} setQ={setQ} placeholder="Search child or form" groups={groups} value={f} set={setF} shown={l.length} total={db.assessments.length} noun="assessments" />
     <div className="grid items-start gap-5 xl:grid-cols-3"><Card className="xl:col-span-2" title="Assessments to do" sub={open.length ? `${open.length} open, ${open.filter(a => a.due < TODAY).length} overdue` : undefined} pad={false}>{open.length ? <Table rows={open} size={6} init={['d', 1]} onRow={a => go(to(a))} empty={null} cols={openCols(app)} /> : <Empty icon={CheckCircle2} title="Nothing pending" />}</Card>
       <ChartCard title="Completed by month" kind="bar" data={months.map(m => ({ label: monthShort(m), Completed: done.filter(a => a.date! >= m && a.date! <= monthEnd(m)).length }))} series={[{ key: 'Completed', color: '#6356C7' }]} h={260} />
       <Card className="xl:col-span-3" title="Finished assessments" sub={`${done.length} in all, newest first`} pad={false}><AssessList list={done} /></Card></div>

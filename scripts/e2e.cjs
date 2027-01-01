@@ -129,7 +129,7 @@ const T = {
   async 'session to report'(b) {
     const p = await open(b); await as(p, 'Admin'); const before = +(/Session notes missing\s*(\d+)/.exec(await main(p)) ?? [])[1]
     await as(p, 'Therapist'); await btn(p, 'Start session').click(); await p.waitForTimeout(300); const child = 'C005'
-    await btn(p, /Present, start session/).click(); await p.waitForTimeout(200); await btn(p, 'End session').click(); await p.waitForTimeout(300)
+    await btn(p, /^Start session$/).click(); await p.waitForTimeout(200); await btn(p, 'End session').click(); await p.waitForTimeout(300)
     ok('ending moves to notes', /Session notes/.test(await main(p))); const id = (await p.evaluate(() => location.hash)).split('--')[1]
     await to(p, `session-review--${id}`); ok('review lists missing items and blocks submit', /to finish/.test(await main(p)) && await btn(p, 'Submit').isDisabled())
     await to(p, `session-notes--${id}`); for (const [k, v] of [['s', 'Arrived calm.'], ['o', 'Timed table task done.'], ['a', 'Attention is longer.'], ['p', 'Extend to 12 minutes.']]) await p.locator('#soap-' + k).fill(v); await btn(p, 'Engaged').click(); await p.waitForTimeout(600); await p.locator('#soap-a').fill('Attention is longer now.'); await p.evaluate(h => { location.hash = h }, 'my-children'); await p.waitForTimeout(250); await to(p, `session-notes--${id}`); ok('notes typed just before leaving are kept', await p.locator('#soap-a').inputValue() === 'Attention is longer now.')

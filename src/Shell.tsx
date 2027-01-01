@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { BarChart3, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronsLeft, ClipboardCheck, ClipboardList, FileText, HeartHandshake, LayoutDashboard, LogOut, Menu as MenuIcon, NotebookPen, Plus, RotateCcw, Search, Settings2, Target, TrendingUp, KeyRound, UserRound, Users, X } from 'lucide-react'
+import { BarChart3, Bell, Building2, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronsLeft, ClipboardCheck, ClipboardList, FileText, HeartHandshake, LayoutDashboard, LogOut, Menu as MenuIcon, MessagesSquare, NotebookPen, Plus, RotateCcw, Search, Settings2, Target, TrendingUp, KeyRound, UserRound, Users, X } from 'lucide-react'
 import { A, go, useRoute } from './router'
 import { Avatar, IconButton, Menu, MenuItem, confirmDo, cx, toast, type Icon } from './ui/kit'
 import { resetDemo, useSaveFailed, set, signOut, useApp, type App, type Perm } from './lib/store'
@@ -8,6 +8,7 @@ import { reportName } from './lib/logic'
 import { roleName } from './pages/logins'
 import { ExploreBar } from './pages/plans'
 import { EXPLORE } from './lib/mode'
+import { Assist } from './assist'
 
 type Item = { label: string; icon: Icon; to: string; also?: string[]; kids?: [string, string, Perm?][]; need?: Perm; owner?: boolean }
 /** A heading and its items. The office menu is grouped by how often the work is done; therapists have a short list and need no headings. */
@@ -16,6 +17,8 @@ const ADMIN: Group[] = [
   ['Daily operations', [
     { label: 'Dashboard', icon: LayoutDashboard, to: 'dashboard', need: 'records' },
     { label: 'Calendar', icon: CalendarDays, to: 'calendar', need: 'schedule' },
+    { label: 'Attendance', icon: CalendarCheck, to: 'attendance' },
+    { label: 'Messages', icon: MessagesSquare, to: 'messages' },
     { label: 'Sessions', icon: NotebookPen, to: 'sessions', need: 'records', also: ['session', 'session-notes', 'session-goals', 'session-review'] },
     { label: 'Children', icon: Users, to: 'children', need: 'allChildren', also: ['child', 'child-new', 'child-edit', 'child-history', 'child-team', 'child-attendance', 'child-documents'] },
   ]],
@@ -34,7 +37,7 @@ const ADMIN: Group[] = [
 ]
 const THER: Item[] = [
   { label: 'My dashboard', icon: LayoutDashboard, to: 'my-dashboard' }, { label: 'My children', icon: Users, to: 'my-children', also: ['child', 'child-history', 'child-team', 'child-attendance', 'child-documents'] },
-  { label: 'My schedule', icon: CalendarDays, to: 'my-schedule' }, { label: 'Assessments', icon: ClipboardCheck, to: 'assessments', also: ['assessment-run', 'assessment-result', 'assessment-history', 'assessment-report', 'assessment-builder'], kids: [['Overview', 'assessments'], ['Library', 'assessment-library']] },
+  { label: 'My schedule', icon: CalendarDays, to: 'my-schedule' }, { label: 'Attendance', icon: CalendarCheck, to: 'attendance' }, { label: 'Messages', icon: MessagesSquare, to: 'messages' }, { label: 'Assessments', icon: ClipboardCheck, to: 'assessments', also: ['assessment-run', 'assessment-result', 'assessment-history', 'assessment-report', 'assessment-builder'], kids: [['Overview', 'assessments'], ['Library', 'assessment-library']] },
   { label: 'Daily sessions', icon: ClipboardList, to: 'sessions', also: ['session', 'session-notes', 'session-goals', 'session-review'] }, { label: 'My goals', icon: Target, to: 'goals' },
   { label: 'Progress', icon: TrendingUp, to: 'progress', also: ['progress-daily', 'progress-weekly', 'progress-monthly', 'progress-quarterly'] },
   { label: 'Reports', icon: FileText, to: 'reports', also: ['report', 'report-new'], kids: [['Overview', 'reports'], ['Family reports', 'family-report'], ['Approval', 'report-approval', 'approve'], ['History', 'report-history'], ['Export centre', 'exports', 'download']] },
@@ -84,6 +87,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="hidden max-w-md flex-1 sm:block"><GlobalSearch app={app} /></div><span className="flex-1 sm:hidden"><Logo size={28} /></span><span className="hidden flex-1 sm:block" />
         <IconButton icon={Search} label="Search" className="sm:hidden" onClick={() => setFind(!find)} />
         {app.owner && <Menu label="Centre" width={290} button={p => <button type="button" {...p} aria-label="Centre" title={centre?.name} className="hidden h-10 max-w-60 items-center gap-2 rounded-[10px] border border-border-input xl:max-w-xs px-3 text-[13px] font-medium hover:bg-slate-50 md:flex"><Building2 size={16} className="shrink-0 text-brand" aria-hidden /><span className="truncate">{centre?.name}</span><ChevronDown size={14} aria-hidden /></button>}>{close => <>{app.db.centres.map(c => <MenuItem key={c.id} icon={Building2} onClick={() => { close(); set({ centreId: c.id, recent: [] }); go('dashboard') }}><span className="flex-1">{c.name}</span>{c.id === app.centreId && <Check size={16} className="text-brand" aria-label="Current" />}</MenuItem>)}<MenuItem icon={Plus} onClick={() => { close(); go('onboarding') }}>Set up another centre</MenuItem></>}</Menu>}
+        <A to="messages" aria-label={`Messages, ${app.unseen.length} unread`} title="Messages" className="relative grid size-10 shrink-0 place-items-center rounded-[10px] text-soft hover:bg-slate-100 hover:text-ink"><MessagesSquare size={18} aria-hidden />{app.unseen.length > 0 && <span className="num absolute top-1 right-0.5 min-w-4 rounded-full bg-brand px-1 text-center text-xs leading-4 font-medium text-white">{app.unseen.length > 99 ? '99+' : app.unseen.length}</span>}</A>
         <A to="notifications" aria-label={`Notifications, ${app.unread} unread`} title="Notifications" className="relative grid size-10 shrink-0 place-items-center rounded-[10px] text-soft hover:bg-slate-100 hover:text-ink"><Bell size={18} aria-hidden />{app.unread > 0 && <span className="num absolute top-1 right-0.5 min-w-4 rounded-full bg-brand px-1 text-center text-xs leading-4 font-medium text-white">{app.unread > 99 ? '99+' : app.unread}</span>}</A>
         <Menu label="Account" width={300} button={p => <button type="button" {...p} aria-label="Account menu" className="flex h-11 items-center gap-2 rounded-[10px] px-1.5 text-left hover:bg-slate-50"><Avatar name={app.user.name} src={app.user.profile?.photo} size={34} /><span className="hidden leading-tight xl:block"><span className="block font-medium">{app.user.name}</span><span className="block text-xs text-soft">{roleName(app.user)}</span></span><ChevronDown size={14} className="text-soft" aria-hidden /></button>}>{close => <><MenuItem icon={UserRound} onClick={() => { close(); go('profile') }}>My profile</MenuItem>{!EXPLORE && <MenuItem icon={KeyRound} onClick={() => { close(); go('reset-password') }}>Change password</MenuItem>}<div className="mt-1 border-t border-line pt-1">{app.owner && <MenuItem icon={RotateCcw} onClick={() => { close(); confirmDo({ title: 'Reset the demo?', text: EXPLORE ? 'Everything you added or changed in this browser will be removed, including your own centre.' : 'Everything you added or changed in this browser will be removed, including new logins. The first passwords work again.', yes: 'Reset demo', danger: true, run: () => { resetDemo(); go('home'); toast('Sample data restored') } }) }}>Reset sample data</MenuItem>}{!EXPLORE && <MenuItem icon={LogOut} onClick={() => { close(); signOut(); go('login') }}>Sign out</MenuItem>}</div></>}</Menu>
       </header>
@@ -91,5 +95,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {failed && <div role="alert" className="bg-red-50 px-6 py-2 text-[13px] text-bad">Changes could not be saved in this browser. They will be lost when you close the page.</div>}
       <main id="main" ref={main} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto p-4 pb-20 outline-none sm:p-6 lg:p-7">{children}</main>
     </div>
+    <Assist />
   </div>
 }

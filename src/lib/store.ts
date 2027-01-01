@@ -7,7 +7,7 @@ import { defaultPerms, makeCategories, makeSettings, makeTemplates, seed } from 
 import { EXPLORE } from './mode.ts'
 import { NOW, TODAY, addDays, addMonths, fmt, monthStart, quarterStart, weekStart } from './date.ts'
 import { daysUntil, needsNotes, noOutcome, reportName, reportsDue, weekDue, weekLoad } from './logic.ts'
-import type { Audit, Centre, Coll, DB, Permissions, Session, Settings, User } from './types.ts'
+import type { Audit, Centre, Coll, DB, Message, Permissions, Session, Settings, User } from './types.ts'
 
 export interface State { v?: number; db: DB; perms: Record<string, Permissions>; read: string[]; userId: string | null; centreId: string; drafts: Record<string, unknown>; recent: string[]; creds: Record<string, Cred>; locks: Record<string, { n: number; at: number }>; asks: string[] }
 const KEY = EXPLORE ? 'yuvi.explore.v1' : 'yuvi.v1', base = seed()
@@ -26,10 +26,11 @@ function load(): State {
       if (!over.size && !gone.size) continue
       const added = [...over.values()].filter(x => !baseMap[k as Coll].has(x.id))
       // Staff records gain fields over time, so saved ones are laid over the sample instead of replacing it.
-      const lay = k === 'users' || k === 'therapists'
+      const lay = k === 'users' || k === 'therapists' || k === 'children'
       db[k] = [...added, ...db[k].filter(x => !gone.has(x.id)).map(x => { const o = over.get(x.id); return !o ? x : lay ? { ...x, ...o } : o })]
     }
     const perms = { ...s.perms }; for (const [k, v] of Object.entries(p.perms)) perms[k] = { ...(s.perms[k] ?? defaultPerms()), ...v }
+    for (const u of db.users as unknown as User[]) if (u.job === 'Program manager' && perms[u.id] && p.perms[u.id]?.lead === undefined) perms[u.id] = { ...perms[u.id], lead: true }
     // Browsers saved before there was a senior for each therapy pick up the two new ones.
     if (!p.v) for (const u of s.db.users) if (u.role === 'reviewer') { db.users = db.users.map(x => x.id === u.id ? { ...x, role: 'reviewer' } as { id: string } : x); perms[u.therapistId!] = s.perms[u.therapistId!] }
     // Browsers that used the earlier one-click demo have no saved credentials, so they start signed out.
@@ -98,6 +99,7 @@ export function signOut() { log('login', 'Signed out'); set({ userId: null }) }
 export function createCentre(c: Omit<Centre, 'id'>, s: Partial<Settings>, cats: string[]) {
   const id = newId('YC'), pre = id + '-', u = me()
   put('centres', { ...c, id }); put('settings', { ...makeSettings(id), ...s, id }); put('categories', ...makeCategories(id, pre).map(k => ({ ...k, active: cats.includes(k.name) }))); put('templates', ...makeTemplates(id, pre).filter(t => t.kind === 'centre'))
+  put('rooms', { id: newId('R'), centreId: id, name: 'All staff', all: true, members: [], by: u?.id ?? '', at: stamp() })
   if (u) patch('users', u.id, { centreIds: [...u.centreIds, id] })
   log('record change', `Created centre ${c.name}`); return id
 }
@@ -112,7 +114,7 @@ export function startFree(centre: string, name: string, cats: string[]) {
 /* Scoped reads */
 export type Perm = keyof Permissions | 'admin'
 export interface Notice { id: string; group: 'Urgent' | 'Due soon' | 'Informational'; kind: string; title: string; detail: string; to: string }
-export interface App { db: DB; user: User; centreId: string; settings: Settings; can: (p: Perm) => boolean; /** Office login: administrator or manager. */ isAdmin: boolean; /** Administrator only. */ owner: boolean; mustChange: boolean; asks: string[]; byChild: Map<string, Session[]>; notices: Notice[]; unread: number; read: string[]; perms: Record<string, Permissions>; mine: Session[]; recent: string[]; drafts: Record<string, unknown>; /** No-login version only: centres and people to look through. */ centres: { id: string; admin: string }[]; mates: User[] }
+export interface App { db: DB; user: User; centreId: string; settings: Settings; can: (p: Perm) => boolean; /** Office login: administrator or manager. */ isAdmin: boolean; /** Administrator only. */ owner: boolean; mustChange: boolean; asks: string[]; byChild: Map<string, Session[]>; notices: Notice[]; unread: number; read: string[]; perms: Record<string, Permissions>; mine: Session[]; recent: string[]; drafts: Record<string, unknown>; /** Names and jobs of everyone working here, for chats and attendance. No contacts. */ people: User[]; /** Who may open this child’s records, so who is in the child’s chat. */ team: (childId: string) => User[]; /** Important messages about a child that nobody has closed yet. */ flags: Map<string, Message[]>; /** Chat messages this person has not opened. */ unseen: Message[]; /** No-login version only: centres and people to look through. */ centres: { id: string; admin: string }[]; mates: User[] }
 
 function scope(s: State): App | null {
   const user = s.db.users.find(u => u.id === s.userId); if (!user) return null
@@ -122,22 +124,30 @@ function scope(s: State): App | null {
   const assignments = here(s.db.assignments)
   const mineIds = new Set(assignments.filter(a => (a.active || (a.readUntil ?? '') >= TODAY) && a.therapistId === user.therapistId).map(a => a.childId)), all = can('allChildren'), notes = can('records')
   const kid = <T extends { childId: string; centreId: string }>(l: T[]) => l.filter(x => x.centreId === s.centreId && (all || mineIds.has(x.childId)))
-  const children = here(s.db.children).filter(c => all || mineIds.has(c.id)).map(c => notes ? c : { ...c, dev: {} })
+  const children = here(s.db.children).filter(c => all || mineIds.has(c.id)).map(c => notes ? c : { ...c, dev: {}, level: undefined })
   // Without the records switch a login gets names, times and contacts, and no therapy content.
   const clinical = <T,>(l: T[]) => notes ? l : [], plain = (x: Session): Session => notes ? x : { ...x, plan: [], soap: { s: '', o: '', a: '', p: '' }, response: '', prompts: '', extra: {}, activities: [], attachments: [], versions: [] }
-  const db: DB = { centres: s.db.centres.filter(c => user.centreIds.includes(c.id)), users: isAdmin ? s.db.users.filter(u => u.centreIds.includes(s.centreId)).map(u => u.id === user.id || owner || (can('staff') && u.therapistId) ? u : open(u)) : [user], therapists: here(s.db.therapists), children, assignments: kid(assignments), categories: here(s.db.categories), templates: here(s.db.templates), assessments: clinical(kid(s.db.assessments)), goals: clinical(kid(s.db.goals)), sessions: kid(s.db.sessions).map(plain), reports: clinical(kid(s.db.reports)), documents: clinical(kid(s.db.documents)).filter(d => owner || d.access === 'Care team'), familyReports: clinical(kid(s.db.familyReports)), profileParts: clinical(kid(s.db.profileParts)), audit: owner ? here(s.db.audit) : [], settings: s.db.settings.filter(x => x.id === s.centreId) }
+  const lead = can('lead'), rooms = here(s.db.rooms).filter(r => r.all || r.members.includes(user.id)), seesKid = new Set(notes ? children.map(c => c.id) : []), inRoom = new Set(rooms.map(r => r.id))
+  const db: DB = { centres: s.db.centres.filter(c => user.centreIds.includes(c.id)), users: isAdmin ? s.db.users.filter(u => u.centreIds.includes(s.centreId)).map(u => u.id === user.id || owner || (can('staff') && u.therapistId) ? u : open(u)) : [user], therapists: here(s.db.therapists), children, assignments: kid(assignments), categories: here(s.db.categories), templates: here(s.db.templates), assessments: clinical(kid(s.db.assessments)), goals: clinical(kid(s.db.goals)), sessions: kid(s.db.sessions).map(plain), reports: clinical(kid(s.db.reports)), documents: clinical(kid(s.db.documents)).filter(d => owner || d.access === 'Care team'), familyReports: clinical(kid(s.db.familyReports)), profileParts: clinical(kid(s.db.profileParts)), staffDays: here(s.db.staffDays).filter(d => lead || d.userId === user.id), rooms, messages: here(s.db.messages).filter(m => m.childId ? seesKid.has(m.childId) : inRoom.has(m.room)).sort((a, b) => a.at.localeCompare(b.at)), audit: owner ? here(s.db.audit) : [], settings: s.db.settings.filter(x => x.id === s.centreId) }
   const byChild = new Map<string, Session[]>(); for (const x of db.sessions) { const l = byChild.get(x.childId); if (l) l.push(x); else byChild.set(x.childId, [x]) }
   for (const l of byChild.values()) l.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
   db.sessions = [...byChild.values()].flat().sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
   const mine = user.therapistId ? db.sessions.filter(x => x.therapistId === user.therapistId) : db.sessions
   const asks = can('staff') ? s.asks.filter(i => db.users.some(u => u.id === i && (owner || u.role !== 'admin'))) : []
+  const people = s.db.users.filter(u => u.centreIds.includes(s.centreId) && u.status !== 'suspended' && u.role !== 'parent').map(u => ({ id: u.id, name: u.name, email: '', role: u.role, job: u.job, therapistId: u.therapistId, centreIds: [s.centreId], status: u.status, ...(u.profile?.photo ? { profile: { ...blank, photo: u.profile.photo } } : {}) }))
+  const team = (k: string) => people.filter(u => { const q = s.perms[u.therapistId ?? u.id]; return u.role === 'admin' || !!q?.records && (q.allChildren || assignments.some(a => a.childId === k && a.therapistId === u.therapistId && (a.active || (a.readUntil ?? '') >= TODAY))) })
+  const flags = new Map<string, Message[]>(); for (const m of db.messages) if (m.childId && m.important && !m.done) flags.set(m.childId, [...flags.get(m.childId) ?? [], m])
   const notices = buildNotices(db, user, isAdmin, can, mine, asks), read = s.read.flatMap(x => !x.includes('|') ? [x] : x.startsWith(user.id + '|') ? [x.slice(user.id.length + 1)] : [])
-  return { db, user, centreId: s.centreId, settings: db.settings[0], can, isAdmin, owner, mustChange: !EXPLORE && !!s.creds[user.id]?.temp, asks, byChild, notices, read, unread: notices.filter(n => !read.includes(n.id)).length, perms: s.perms, mine, recent: s.recent, drafts: s.drafts, centres: EXPLORE ? s.db.centres.map(c => ({ id: c.id, admin: s.db.users.find(u => u.role === 'admin' && u.centreIds.includes(c.id))?.id ?? '' })) : [], mates: EXPLORE ? s.db.users.filter(u => u.centreIds.includes(s.centreId) && u.status !== 'suspended').reverse() : [] }
+  return { db, user, centreId: s.centreId, settings: db.settings[0], can, isAdmin, owner, mustChange: !EXPLORE && !!s.creds[user.id]?.temp, asks, byChild, notices, read, unread: notices.filter(n => !read.includes(n.id)).length, perms: s.perms, people, team, flags, unseen: db.messages.filter(m => m.by !== user.id && !read.includes('m-' + m.id) && (!isSample(s.centreId) || m.at >= addDays(TODAY, -1))), mine, recent: s.recent, drafts: s.drafts, centres: EXPLORE ? s.db.centres.map(c => ({ id: c.id, admin: s.db.users.find(u => u.role === 'admin' && u.centreIds.includes(c.id))?.id ?? '' })) : [], mates: EXPLORE ? s.db.users.filter(u => u.centreIds.includes(s.centreId) && u.status !== 'suspended').reverse() : [] }
 }
 /** What colleagues without staff access may see of a profile: the working part, never the private part. */
+const blank = { about: '', phone: '', languages: [], city: '', emergency: { name: '', relation: '', phone: '' }, education: [], courses: [], jobs: [], ages: [], years: 0, checks: {} }
 const open = (u: User): User => u.profile ? { ...u, profile: { ...u.profile, phone: '', emergency: { name: '', relation: '', phone: '' }, checks: {}, licence: u.profile.licence && { ...u.profile.licence, number: '', until: '' } } } : u
 function buildNotices(db: DB, user: User, isAdmin: boolean, can: (p: Perm) => boolean, mine: Session[], asks: string[]): Notice[] {
   const out: Notice[] = [], nm = (id: string) => db.children.find(c => c.id === id)?.name ?? 'Child', add = (n: Notice) => out.push(n), own = (id: string) => isAdmin || id === user.therapistId
+  // Messages: everyone working with the child hears about an important one. A tag reaches the tagged person.
+  const mineNow = new Set(db.assignments.filter(a => a.active && a.therapistId === user.therapistId && user.therapistId).map(a => a.childId)), who = (id: string) => base.db.users.find(u => u.id === id)?.name ?? state?.db.users.find(u => u.id === id)?.name ?? 'A colleague'
+  for (const m of db.messages) if (m.by !== user.id && !m.done) { const tagged = m.tags.includes(user.id); if (tagged || m.important && (!m.childId || mineNow.has(m.childId))) add({ id: 'm-' + m.id, group: m.important ? 'Urgent' : 'Due soon', kind: m.important ? 'Important message' : 'Message', title: m.important ? `Important: ${m.childId ? nm(m.childId) : db.rooms.find(r => r.id === m.room)?.name}` : `${who(m.by)} tagged you`, detail: m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text, to: `messages--${m.room}` }) }
   for (const i of asks) add({ id: 'k-' + i, group: 'Urgent', kind: 'Password', title: `${db.users.find(u => u.id === i)?.name} asked for a new password`, detail: 'Create a temporary password', to: 'users' })
   if (can('staff')) for (const u of db.users) if (u.status === 'invited') add({ id: 'i-' + u.id, group: 'Informational', kind: 'New login', title: `${u.name} has not signed in yet`, detail: u.email, to: 'users' })
   // Licences end. Remind the person, and whoever manages staff, two months ahead.
@@ -146,7 +156,8 @@ function buildNotices(db: DB, user: User, isAdmin: boolean, can: (p: Perm) => bo
   if (!can('records')) return out
   if (!isAdmin) for (const a of db.assignments) if (a.active && a.since === TODAY && a.therapistId === user.therapistId) { const n = db.assignments.find(x => x.childId === a.childId && x.handover && x.until === TODAY); add({ id: 'h-' + a.id, group: 'Due soon', kind: 'New child', title: `${db.children.find(c => c.id === a.childId)?.name} joined your list`, detail: n ? 'Read the handover note' : 'Open the profile', to: n ? `child-team--${a.childId}` : `child--${a.childId}` }) }
   for (const s of mine.filter(needsNotes).reverse()) { const late = s.date < addDays(TODAY, -1); add({ id: 'n-' + s.id, group: late ? 'Urgent' : 'Due soon', kind: 'Missing notes', title: `Session notes missing for ${nm(s.childId)}`, detail: `${fmt(s.date)}, ${db.therapists.find(t => t.id === s.therapistId)?.name}`, to: `session-notes--${s.id}` }) }
-  for (const s of mine.filter(noOutcome).filter(s => s.date > addDays(TODAY, -21))) add({ id: 'o-' + s.id, group: 'Urgent', kind: 'Outcome missing', title: `No attendance recorded for ${nm(s.childId)}`, detail: fmt(s.date), to: `session--${s.id}` })
+  // Only an administrator or program manager can record it later, so only they are asked.
+  if (can('lead')) for (const s of mine.filter(noOutcome).filter(s => s.date > addDays(TODAY, -21))) add({ id: 'o-' + s.id, group: 'Urgent', kind: 'Outcome missing', title: `No attendance recorded for ${nm(s.childId)}`, detail: fmt(s.date), to: `session--${s.id}` })
   for (const a of db.assessments) if (a.status !== 'completed' && own(a.therapistId)) { const d = daysUntil(a.due); add({ id: 'a-' + a.id, group: d < 0 ? 'Urgent' : 'Due soon', kind: a.label.startsWith('Re') ? 'Reassessment' : 'Assessment', title: `${a.label} due for ${nm(a.childId)}`, detail: d < 0 ? `Was due ${fmt(a.due)}` : `Due ${fmt(a.due)}`, to: `assessment-run--${a.id}` }) }
   // Daily reports go in once a week, so they get one line for each therapist and week.
   const weeks = new Map<string, { t: string; w: string; draft: number; sent: number }>()
@@ -169,7 +180,7 @@ const mark = (ids: string[]) => ids.map(i => `${state.userId}|${i}`)
 export const markRead = (ids: string[]) => set({ read: [...new Set([...state.read, ...mark(ids)])] })
 export const markUnread = (id: string) => set({ read: state.read.filter(x => x !== id && x !== mark([id])[0]) })
 /** The sample centre has months of history. A first visitor sees only the few things that need an answer as new; the rest is there, already read. */
-const LEAD: ((n: Notice) => boolean)[] = [n => n.kind === 'Outcome missing', n => n.kind === 'Overbooked', n => /ssessment$/.test(n.kind) && n.group === 'Urgent', n => n.kind === 'Revision']
+const LEAD: ((n: Notice) => boolean)[] = [n => n.kind === 'Important message', n => n.kind === 'Outcome missing', n => n.kind === 'Overbooked', n => /ssessment$/.test(n.kind) && n.group === 'Urgent', n => n.kind === 'Revision']
 function settle(s: State): State {
   const done = `${s.userId}|*`; if (!EXPLORE || !isSample(s.centreId) || s.read.includes(done)) return s
   const a = scope(s); if (!a) return s

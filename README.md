@@ -4,7 +4,7 @@
 
 **With logins: https://yuvraj108.github.io/yuvi-therapy-centre/** (all people are made up)
 
-A clickable prototype of a therapy centre management system: 55 screens, sample data for 46 children and 10 therapists.
+A clickable prototype of a therapy centre management system: 57 screens, sample data for 46 children and 10 therapists.
 
 ```bash
 npm install
@@ -23,9 +23,19 @@ A child has one page (`src/pages/childpage.tsx`). The menu jumps between section
 
 Each fact has one home; other pages link to it. `npm run test:repeat` opens the pages and fails when a heading or a record appears twice.
 
+## Filters, messages, attendance, calendar and AI support
+
+- **Filters**: every main list has the same filter bar (`FilterBar` in `src/ui/kit.tsx`). A child can have a support level: mild, medium or high. A person sets it, earlier levels are kept, it is not a diagnosis, and the parent view and front desk do not show it.
+- **Messages** (`src/pages/messages.tsx`): one chat for each child, open to the people who may open that child, and groups. `@` tags a colleague. An important message puts an icon beside the child's name until someone presses Done.
+- **Attendance** (`src/pages/attendance.tsx`): everyone sees their own, therapists see their children's, parents see their child's in the parent view. Only an administrator or the program manager can change it, and the earlier entry is kept.
+- **Calendar** (`src/pages/calendar.tsx`): day, day by therapist, week, month and year in one dropdown. Administrators and the program manager can share it as a picture, PDF or text. Initials are used unless they choose full names.
+- **AI support** (`src/assist.tsx`, `src/lib/assist.ts`): a button on every page. It is a set of written rules that run in the browser, not an AI service, so no record leaves the page. It answers from the records the login may open and prepares drafts. It never saves, deletes, approves, diagnoses or gives consent.
+
+Migration `0008_levels_attendance_chat.sql` holds the same rules for the database.
+
 ## Explore version and plans
 
-`docs/explore/index.html` is the same app with one meta tag. It opens on the sample centre, and **Look as** switches between roles. Adding a child, a therapist, a login or a centre opens the plans (`src/pages/plans.tsx`, limits in `src/lib/mode.ts`). **Start free** makes an empty centre in this browser with room for 3 children and 3 therapists.
+`docs/explore/index.html` is the same app with one meta tag. It opens on the sample centre, and **View as** switches between roles. Adding a child, a therapist, a login or a centre opens the plans (`src/pages/plans.tsx`, limits in `src/lib/mode.ts`). **Start free** makes an empty centre in this browser with room for 3 children and 3 therapists.
 
 No payment is connected. The limits run in the browser, so they show the behaviour only; a live system must check them on the server.
 
@@ -49,7 +59,10 @@ Check it with `npm run test:sensory`.
 | Sign-in and permissions | Simulated. They show the behaviour and give no protection |
 | Email, invitations, secure share links | Simulated. Nothing is sent and no link is created |
 | Supabase | Schema and access rules are written and tested, but the app is not connected to a project |
-| Parent access | Role and tables only, no screens |
+| AI support | Written rules in the browser, in English. No AI service is connected |
+| Messages | Kept in this browser. Two people on two devices do not see each other's messages until a server is connected |
+| Share schedule | The picture, PDF and text are real. WhatsApp and email open with the text; the person pastes or attaches the picture |
+| Parent access | A parent view that staff open. Parents have no login |
 
 The app runs on a fixed demo day, 16 December 2026, so the sample schedule always makes sense. Do not enter real children's information.
 
@@ -80,6 +93,7 @@ npm run build && npx vite preview --port 4173 &
 npm run test:e2e       # connected workflows
 npm run test:screens   # every screen at three widths (EXPLORE=1 for the explore version)
 npm run test:repeat    # nothing appears twice on a page
+npm run test:team      # filters, levels, messages, attendance, calendar sharing, AI support (port 4174)
 npm run test:ux        # the UX and accessibility review: menus, focus, field errors, phone layout, notices
 ```
 

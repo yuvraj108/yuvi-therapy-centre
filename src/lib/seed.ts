@@ -1,5 +1,6 @@
 // Fictional sample centre. Deterministic: the same data is generated on every load.
 import { AGES, BODIES } from './people.ts'
+import { sampleChats, sampleLevels, sampleStaffDays } from './sample-team.ts'
 import { goalTrend } from './logic.ts'
 import type { Profile, Activity, Assessment, Assignment, Audit, Category, Child, DB, DocFile, Goal, Permissions, Question, Report, Section, Session, Settings, Template, Therapist, User, FamilyReport, PartKey, ProfilePart } from './types.ts'
 import { TODAY, addDays, addMonths, diffDays, dow, fmt, monthEnd, monthStart, quarterStart, weekStart } from './date.ts'
@@ -23,12 +24,12 @@ export const makeSettings = (id: string): Settings => ({
   levels: LEVELS, reportSections: SECTIONS.map(s => s[0]), reportHeader: '', signature: 'Signed by the lead therapist and centre administrator', reportLanguage: 'English', defaultReport: 'quarterly',
   notify: { 'Appointment reminders': { app: true, email: true, lead: 1 }, 'Missing documentation': { app: true, email: true, lead: 1 }, 'Assessment reminders': { app: true, email: false, lead: 7 }, 'Quarterly report due': { app: true, email: true, lead: 14 }, 'Approval requests': { app: true, email: false, lead: 0 }, 'Therapist invitations': { app: true, email: false, lead: 3 } },
 })
-export const defaultPerms = (): Permissions => ({ allChildren: false, assess: true, document: true, goals: true, contribute: true, approve: false, analytics: true, download: true, records: true, schedule: false, team: false, staff: false, childProfile: true })
+export const defaultPerms = (): Permissions => ({ allChildren: false, assess: true, document: true, goals: true, contribute: true, approve: false, analytics: true, download: true, records: true, schedule: false, team: false, staff: false, childProfile: true, lead: false })
 /** Starting switches for an office login. One login type covers three jobs; the switches make the difference. */
 export const JOBS: Record<string, { note: string; perms: Permissions }> = {
-  'Program manager': { note: 'Runs the calendar, care teams and staff logins, and approves reports', perms: { allChildren: true, assess: false, document: false, goals: false, contribute: true, approve: true, analytics: true, download: true, records: true, schedule: true, team: true, staff: true, childProfile: false } },
-  'Front desk': { note: 'Books sessions. Cannot read therapy notes', perms: { allChildren: true, assess: false, document: false, goals: false, contribute: false, approve: false, analytics: false, download: false, records: false, schedule: true, team: false, staff: false, childProfile: false } },
-  HR: { note: 'Adds and removes staff logins. Cannot see children', perms: { allChildren: false, assess: false, document: false, goals: false, contribute: false, approve: false, analytics: false, download: false, records: false, schedule: false, team: false, staff: true, childProfile: false } },
+  'Program manager': { note: 'Runs the calendar, attendance, care teams and staff logins, and approves reports', perms: { allChildren: true, assess: false, document: false, goals: false, contribute: true, approve: true, analytics: true, download: true, records: true, schedule: true, team: true, staff: true, childProfile: false, lead: true } },
+  'Front desk': { note: 'Books sessions. Cannot read therapy notes', perms: { allChildren: true, assess: false, document: false, goals: false, contribute: false, approve: false, analytics: false, download: false, records: false, schedule: true, team: false, staff: false, childProfile: false, lead: false } },
+  HR: { note: 'Adds and removes staff logins. Cannot see children', perms: { allChildren: false, assess: false, document: false, goals: false, contribute: false, approve: false, analytics: false, download: false, records: false, schedule: false, team: false, staff: true, childProfile: false, lead: false } },
 }
 
 const TH: [string, string, string, string, number, number, number][] = [
@@ -309,7 +310,7 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
   })
 
   /* Reports */
-  const db: DB = { centres: [{ id: C, name: 'Saathi Child Development Centre', type: 'Multidisciplinary therapy centre', address: '14 Banyan Lane, Aundh', city: 'Pune, Maharashtra', phone: '+91 90000 55001', email: 'hello@saathi.example', website: 'saathi.example', languages: ['English', 'Hindi', 'Marathi'], reportFooter: 'Confidential. Contains information about a child. Share only with the family and care team.', status: 'active' }], users, therapists, children, assignments, categories, templates, assessments, goals, sessions, reports: [], documents, profileParts: [], familyReports: sampleFamily(C), audit: [], settings }
+  const db: DB = { centres: [{ id: C, name: 'Saathi Child Development Centre', type: 'Multidisciplinary therapy centre', address: '14 Banyan Lane, Aundh', city: 'Pune, Maharashtra', phone: '+91 90000 55001', email: 'hello@saathi.example', website: 'saathi.example', languages: ['English', 'Hindi', 'Marathi'], reportFooter: 'Confidential. Contains information about a child. Share only with the family and care team.', status: 'active' }], users, therapists, children, assignments, categories, templates, assessments, goals, sessions, reports: [], documents, profileParts: [], staffDays: [], rooms: [], messages: [], familyReports: sampleFamily(C), audit: [], settings }
   let rn = 0
   const rep = (c: Child, type: Report['type'], start: string, end: string, status: Report['status'], created: string, comments: Report['comments'] = []) => {
     const lead = assignments.find(a => a.childId === c.id && a.primary)!.therapistId, by = therapists.find(t => t.id === lead)!.name
@@ -341,6 +342,7 @@ export function seed(): { db: DB; perms: Record<string, Permissions> } {
     const l = sessions.filter(s => s.therapistId === t.id && documented(s)), days = [...new Set(l.map(s => s.date))].sort().slice(-4)
     for (const s of l) if (days.includes(s.date)) { const r = dailyDraft(db, s, `R${String(rn + 1).padStart(3, '0')}`, settings[0].reportSections); if (r) { rn++; db.reports.push(r) } }
   }
+  db.children = sampleLevels(db); db.staffDays = sampleStaffDays(db, C); Object.assign(db, sampleChats(db, C))
   return { db, perms }
 }
 

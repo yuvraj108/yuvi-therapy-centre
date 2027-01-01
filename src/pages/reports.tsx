@@ -1,13 +1,13 @@
 // Screens 43–48: dashboard, generate, preview, approval, history, export centre
 import { useMemo, useRef, useState } from 'react'
 import { Archive, Check as Tick, CalendarClock, CheckCircle2, ClipboardCheck, Download, Eye, FileCheck2, FileClock, FilePlus2, FileSpreadsheet, FileText, Hourglass, Images, Link2, Lock, MessageSquareText, Pencil, RotateCcw, Send, XCircle } from 'lucide-react'
-import { RequiredNote, Area, Badge, Bar, Button, Card, Check, Chips, Empty, Field, Filters, Fold, IconButton, Input, Kpi, Kpis, Modal, Note, Page, Person, SearchBox, Select, Stepper, Table, cap, confirmDo, cx, toast } from '../ui/kit'
+import { RequiredNote, Area, Badge, Bar, Button, Card, Check, Chips, Empty, Field, Filters, Fold, IconButton, Input, Kpi, Kpis, Modal, Note, Page, Person, Select, Stepper, Table, cap, confirmDo, cx, toast, FilterBar, type Picks } from '../ui/kit'
 import { get, log, newId, patch, put, stamp, useApp } from '../lib/store'
 import { TODAY, addDays, addMonths, age, fmt, fmtS, monthEnd, monthStart, quarterStart, stampFmt, time12 } from '../lib/date'
-import { SECTIONS, buildReport, dataState, goalFmt, goalTrend, missingData, periodFor, periodLabel, reportName, reportsDue } from '../lib/logic'
+import { SECTIONS, buildReport, dataState, goalFmt, goalTrend, missingData, periodFor, periodLabel, reportName, reportsDue, hit } from '../lib/logic'
 import type { Block, Doc, Report, ReportStatus, ReportType } from '../lib/types'
 import { A, go, unslug } from '../router'
-import { Denied, Missing, saveAs, useLook, useViewed } from '../common'
+import { Denied, Missing, saveAs, useLook, useViewed, levelOf, useGroups } from '../common'
 import { WeekDrafts } from './week'
 import { GoalCards } from '../ui/visual'
 import { csv, pdf, xlsx, zip, type Table as T } from '../lib/export'
@@ -93,8 +93,8 @@ export function Approval({ id }: { id?: string }) {
 }
 /* 47 */
 export function ReportHistory({ status }: { status?: string }) {
-  const app = useApp(), L = useLook(), [q, setQ] = useState(''), [t, setT] = useState(''), [s, setS] = useState(unslug(status)), list = app.db.reports.filter(r => r.type !== 'daily' && (!q || (L.ch(r.childId) + r.id + r.createdBy).toLowerCase().includes(q.toLowerCase())) && (!t || r.type === t) && (!s || r.status === s))
-  return <Page title="Report history" crumbs={[['Reports', 'reports'], ['History']]}><WeekDrafts /><Card pad={false} title="Weekly, monthly and quarterly reports"><div className="p-4"><Filters><SearchBox value={q} set={setQ} placeholder="Search child, author or ID" className="sm:w-64" /><Select aria-label="Type" blank="All types" value={t} onChange={e => setT(e.target.value)} options={[['weekly', 'Weekly'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly']]} /><Select aria-label="Status" blank="Any status" value={s} onChange={e => setS(e.target.value)} options={[...FLOW, 'needs revision'].map(x => [x, cap(x)])} /></Filters></div><ReportTable list={list} size={12} /></Card></Page>
+  const app = useApp(), L = useLook(), [q, setQ] = useState(''), [f, setF] = useState<Picks>(status ? { s: [unslug(status)] } : {}), base = app.db.reports.filter(r => r.type !== 'daily'), groups = [{ key: 't', label: 'Type', options: [['weekly', 'Weekly'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly']] as [string, string][] }, { key: 's', label: 'Status', options: [...FLOW, 'needs revision'].map(x => [x, cap(x)] as [string, string]) }, ...useGroups({ who: app.isAdmin })], list = base.filter(r => (!q || (L.ch(r.childId) + r.id + r.createdBy).toLowerCase().includes(q.toLowerCase())) && hit(f.t, r.type) && hit(f.s, r.status) && hit(f.cat, ...r.catIds) && hit(f.th, r.therapistId) && hit(f.lv, levelOf(L.child(r.childId))))
+  return <Page title="Report history" crumbs={[['Reports', 'reports'], ['History']]}><WeekDrafts /><Card pad={false} title="Weekly, monthly and quarterly reports"><div className="p-4"><FilterBar q={q} setQ={setQ} placeholder="Search child, author or ID" groups={groups} value={f} set={setF} shown={list.length} total={base.length} noun="reports" /></div><ReportTable list={list} size={12} /></Card></Page>
 }
 /* 48 */
 type Job = { id: string; name: string; st: 'waiting' | 'working' | 'success' | 'failed'; why?: string }

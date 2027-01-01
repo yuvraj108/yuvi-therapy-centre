@@ -5,7 +5,8 @@ import { Button, Card, Empty, Overlays, Page } from './ui/kit'
 import { Shell } from './Shell'
 import { Denied } from './common'
 import { Activate, Forgot, Login, Onboarding, Reset } from './pages/auth'
-import { CalendarPage, CentreOverview, Dashboard, Notifications } from './pages/admin'
+import { CalendarPage } from './pages/calendar'
+import { CentreOverview, Dashboard, Notifications } from './pages/admin'
 import { ChildAttendance, ChildDocuments, ChildEdit, ChildHistory, ChildNew, ChildTeam, Children } from './pages/children'
 import { ChildPage, ParentView } from './pages/childpage'
 import { PermissionsPage, TherapistNew, TherapistPage, Therapists, Workload } from './pages/therapists'
@@ -17,6 +18,8 @@ import { Approval, Exports, ReportHistory, ReportNew, ReportPage, Reports } from
 import { FamilyReports } from './pages/family'
 import { ProfileEdit, ProfilePage } from './pages/profile'
 import { CentreProfile, NotificationSettings, ReportTemplates, ScreenIndex, Security, Services, SessionSettings } from './pages/settings'
+import { AttendancePage } from './pages/attendance'
+import { Messages } from './pages/messages'
 import { UsersPage } from './pages/logins'
 import { Plans, blocked } from './pages/plans'
 import { EXPLORE } from './lib/mode'
@@ -25,7 +28,7 @@ type R = { el: (p: string[]) => ReactNode; who?: 'owner' | 'admin' | 'therapist'
 const PUBLIC: Record<string, (p: string[]) => ReactNode> = { login: () => <Login />, 'forgot-password': () => <Forgot />, activate: p => <Activate id={p[0]} /> }
 const ROUTES: Record<string, R> = {
   onboarding: { who: 'owner', el: () => <Onboarding /> },
-  dashboard: { who: 'admin', need: 'records', el: () => <Dashboard /> }, 'centre-overview': { who: 'admin', need: 'analytics', el: () => <CentreOverview /> }, calendar: { who: 'admin', need: 'schedule', el: p => <CalendarPage view={p[0]} /> }, notifications: { el: () => <Notifications /> },
+  dashboard: { who: 'admin', need: 'records', el: () => <Dashboard /> }, 'centre-overview': { who: 'admin', need: 'analytics', el: () => <CentreOverview /> }, calendar: { who: 'admin', need: 'schedule', el: p => <CalendarPage view={p[0]} /> }, notifications: { el: () => <Notifications /> }, messages: { el: p => <Messages id={p[0]} /> }, attendance: { el: p => <AttendancePage tab={p[0]} /> },
   children: { who: 'admin', need: 'allChildren', el: p => <Children key={p[0]} cat={p[0]} /> }, 'child-new': { who: 'admin', need: 'team', el: () => <ChildNew /> }, child: { el: p => <ChildPage id={p[0]} tab={p[1]} /> }, 'child-edit': { who: 'admin', need: 'team', el: p => <ChildEdit key={p[0]} id={p[0]} /> }, 'child-history': { need: 'records', el: p => <ChildHistory id={p[0]} /> }, 'child-team': { el: p => <ChildTeam id={p[0]} /> }, 'child-attendance': { el: p => <ChildAttendance id={p[0]} /> }, 'child-documents': { need: 'records', el: p => <ChildDocuments id={p[0]} /> },
   therapists: { who: 'admin', el: () => <Therapists /> }, 'therapist-new': { who: 'admin', need: 'staff', el: () => <TherapistNew /> }, therapist: { who: 'admin', el: p => <TherapistPage id={p[0]} tab={p[1]} /> }, workload: { who: 'admin', need: 'schedule', el: () => <Workload /> }, permissions: { who: 'admin', need: 'team', el: p => <PermissionsPage id={p[0]} /> },
   assessments: { need: 'records', el: p => <Assessments mode={p[0]} child={p[1]} /> }, 'assessment-library': { need: 'records', el: () => <Library /> }, 'assessment-builder': { need: 'records', el: p => <Builder key={p[0]} id={p[0]} /> }, 'assessment-run': { need: 'records', el: p => <RunAssessment key={p[0]} id={p[0]} /> }, 'assessment-result': { need: 'records', el: p => <Result id={p[0]} /> }, 'assessment-history': { need: 'records', el: p => <AssessHistory key={p[0]} id={p[0]} /> }, 'assessment-report': { need: 'records', el: p => <AssessReport id={p[0]} /> },
@@ -41,7 +44,7 @@ class Guard extends Component<{ children: ReactNode }, { err: boolean }> { state
 const ADDS: Record<string, 'child' | 'therapist' | 'centre'> = { 'child-new': 'child', 'therapist-new': 'therapist', onboarding: 'centre' }
 const planned = (name: string, p: string[], a: Ctx) => !EXPLORE ? null : name === 'plans' ? <Plans why={p[0]} /> : null
 /** Decided once, on arrival, so the page that says “added” is not replaced when the last free place is used. */
-function Gate({ kind, children }: { kind: 'child' | 'therapist' | 'centre'; children: ReactNode }) { const app = useApp(), [shut] = useState(() => !!blocked(app, kind)); return shut ? <Plans why={kind} /> : children }
+function Gate({ kind, children }: { kind: 'child' | 'therapist' | 'centre'; children: ReactNode }) { const app = useApp(), [shut] = useState(() => !!blocked(app, kind) && !(kind === 'child' && app.drafts.aiChild && app.drafts.child)); return shut ? <Plans why={kind} /> : children }
 const home = (a: Ctx) => !a.isAdmin ? 'my-dashboard' : a.can('records') ? 'dashboard' : a.can('schedule') ? 'calendar' : a.can('staff') ? 'users' : 'therapists'
 const refused = (r: R, a: Ctx) => r.who === 'owner' && !a.owner ? 'Only an administrator can open this page.' : r.who === 'admin' && !a.isAdmin ? 'This page is for the centre office.' : r.who === 'therapist' && a.isAdmin ? 'This page belongs to therapists. It shows only their own children.' : r.need && !a.can(r.need) ? 'Your login does not include this. Ask your administrator if you need it.' : ''
 function Inside() {

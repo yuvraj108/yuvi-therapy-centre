@@ -7,7 +7,9 @@ export interface Profile { photo?: string; about: string; phone: string; languag
 export interface Therapist { id: string; centreId: string; name: string; email: string; phone: string; employeeId: string; qualifications: string; catIds: string[]; focus: string; years: number; employment: string; joined: string; capacity: number; offDay: number; status: 'active' | 'invited' | 'inactive'; photo?: string }
 export interface Guardian { name: string; relation: string; phone: string; email: string }
 export interface Development { milestones?: { label: string; months: number; typical: string }[]; communication?: string; sensory?: string; fineMotor?: string; grossMotor?: string; social?: string; adaptive?: string; education?: string; medical?: string; previous?: string }
-export interface Child { id: string; centreId: string; name: string; dob: string; gender: string; enrolled: string; status: 'active' | 'on hold' | 'inactive'; catIds: string[]; guardian: Guardian; emergency: { name: string; phone: string }; languages: string; school: string; allergies: string; health: string; dev: Development; consent: { care: boolean; data: boolean; photos: boolean; date?: string; by?: string }; reviewDue: string; photo?: string }
+export interface Child { id: string; centreId: string; name: string; dob: string; gender: string; enrolled: string; status: 'active' | 'on hold' | 'inactive'; catIds: string[]; guardian: Guardian; emergency: { name: string; phone: string }; languages: string; school: string; allergies: string; health: string; dev: Development; consent: { care: boolean; data: boolean; photos: boolean; date?: string; by?: string }; reviewDue: string; photo?: string; /** How much help the child needs, chosen by a person. Empty until someone sets it. */ level?: ChildLevel }
+export type Level = 'high' | 'medium' | 'mild'
+export interface ChildLevel { v: Level; by: string; at: string; old: { v: Level; by: string; at: string }[] }
 export type PartKey = 'strengths' | 'needs' | 'next' | 'likes' | 'family' | 'home' | 'must' | 'contact'
 /** One section of the child page that people write. A save keeps the earlier wording in `old`, newest first. */
 export interface ProfilePart { id: string; centreId: string; childId: string; part: PartKey; items: string[]; by: string; at: string; old: { items: string[]; by: string; at: string }[] }
@@ -34,8 +36,15 @@ export type FamilyKind = 1 | 2 | 3
 export interface FamilyReport { id: string; centreId: string; childId: string; kind: FamilyKind; end: string; childVoice: string; familyVoice: string; health: string; home: { title: string; how: string }[]; upcoming: { title: string; why: string; after?: string }[]; used: Record<string, string[]>; kept: Record<string, { date: string; ok: boolean; text: string }>; meeting: string; suggestion: '' | 'Continue' | 'Change the plan' | 'Fewer visits' | 'Take a break' | 'Finish'; checkedBy?: string; checkedOn?: string }
 export interface DocFile { id: string; centreId: string; childId: string; name: string; category: string; uploadedBy: string; date: string; version: number; access: 'Admins only' | 'Care team'; size: number; data?: string }
 export interface Audit { id: string; centreId: string; at: string; by: string; type: 'login' | 'failed login' | 'record change' | 'document' | 'report' | 'access' | 'consent' | 'export'; text: string; ref?: string }
-export interface Permissions { allChildren: boolean; assess: boolean; document: boolean; goals: boolean; contribute: boolean; approve: boolean; analytics: boolean; download: boolean; records: boolean; schedule: boolean; team: boolean; staff: boolean; /** Edit the sections of a child's page. */ childProfile: boolean }
+export interface Permissions { allChildren: boolean; assess: boolean; document: boolean; goals: boolean; contribute: boolean; approve: boolean; analytics: boolean; download: boolean; records: boolean; schedule: boolean; team: boolean; staff: boolean; /** Edit the sections of a child's page. */ childProfile: boolean; /** Correct attendance and share the schedule. Administrators and program managers only. */ lead: boolean }
 export interface Settings { id: string; duration: number; workDays: number[]; open: string; close: string; breakAt: string; recurringWeeks: number; cancelHours: number; allowTherapistReschedule: boolean; holidays: { date: string; name: string }[]; levels: string[]; reportSections: string[]; reportHeader: string; signature: string; reportLanguage: string; defaultReport: ReportType; notify: Record<string, { app: boolean; email: boolean; lead: number }> }
+
+export type DayStatus = 'present' | 'late' | 'half day' | 'leave' | 'absent'
+/** One working day of one person. A correction keeps the earlier entry in `old`. */
+export interface StaffDay { id: string; centreId: string; userId: string; date: string; status: DayStatus; in?: string; out?: string; note?: string; by: string; at: string; old: { status: DayStatus; in?: string; out?: string; note?: string; by: string; at: string }[] }
+/** A group chat. A child's chat has no Room: messages carry the child's id as `room`, and the people are whoever may open that child. */
+export interface Room { id: string; centreId: string; name: string; all?: boolean; members: string[]; by: string; at: string }
+export interface Message { id: string; centreId: string; room: string; childId?: string; by: string; at: string; text: string; tags: string[]; important: boolean; /** Set when someone closes an important message. */ done?: { by: string; at: string } }
 
 // Report documents: one block list drives both the on-screen preview and the PDF.
 export type Block =
@@ -47,5 +56,5 @@ export type Block =
   | { t: 'note'; text: string }
 export interface Doc { title: string; subtitle: string; meta: [string, string][]; sections: { key: string; title: string; blocks: Block[] }[]; footer: string; centre: string; ref: string; draft: boolean }
 
-export interface DB { centres: Centre[]; users: User[]; therapists: Therapist[]; children: Child[]; assignments: Assignment[]; categories: Category[]; templates: Template[]; assessments: Assessment[]; goals: Goal[]; sessions: Session[]; reports: Report[]; documents: DocFile[]; familyReports: FamilyReport[]; profileParts: ProfilePart[]; audit: Audit[]; settings: Settings[] }
+export interface DB { centres: Centre[]; users: User[]; therapists: Therapist[]; children: Child[]; assignments: Assignment[]; categories: Category[]; templates: Template[]; assessments: Assessment[]; goals: Goal[]; sessions: Session[]; reports: Report[]; documents: DocFile[]; familyReports: FamilyReport[]; profileParts: ProfilePart[]; staffDays: StaffDay[]; rooms: Room[]; messages: Message[]; audit: Audit[]; settings: Settings[] }
 export type Coll = keyof DB
