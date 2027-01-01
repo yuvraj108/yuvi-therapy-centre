@@ -1,8 +1,10 @@
 # YUVi therapy centre
 
-**Explore without a login: https://yuvraj108.github.io/yuvi-therapy-centre/explore/**
+**Version 1, explore without a login: https://yuvraj108.github.io/yuvi-therapy-centre/v1/**
 
-**With logins: https://yuvraj108.github.io/yuvi-therapy-centre/** (all people are made up)
+**Version 1, with logins: https://yuvraj108.github.io/yuvi-therapy-centre/v1/login/** (all people are made up)
+
+The version before it is kept as it was: [with logins](https://yuvraj108.github.io/yuvi-therapy-centre/) and [explore](https://yuvraj108.github.io/yuvi-therapy-centre/explore/).
 
 A clickable prototype of a therapy centre management system: 57 screens, sample data for 46 children and 10 therapists.
 
@@ -31,11 +33,16 @@ Each fact has one home; other pages link to it. `npm run test:repeat` opens the 
 - **Calendar** (`src/pages/calendar.tsx`): day, day by therapist, week, month and year in one dropdown. Administrators and the program manager can share it as a picture, PDF or text. Initials are used unless they choose full names.
 - **AI support** (`src/assist.tsx`, `src/lib/assist.ts`): a button on every page. It is a set of written rules that run in the browser, not an AI service, so no record leaves the page. It answers from the records the login may open and prepares drafts. It never saves, deletes, approves, diagnoses or gives consent.
 
+- **Dashboards** (`src/pages/home.tsx`, `src/pages/admin.tsx`): one for each kind of work. Front desk sees visits and families to call, with no therapy content. HR sees staff, licences and checks, with no children. Shared pieces are in `src/ui/dash.tsx`.
+- **Therapist marks** (`src/peers.tsx`): a child who sees more than one therapist shows each of them in their therapy colour. The small box that opens is for reading only.
+- **Goals and progress** are one menu entry. "Look at" switches between the summary, all goals and one child.
+- **Pictures** (`src/lib/faces.ts`, `src/ui/picture.tsx`): everyone starts with a temporary drawing. People change their own picture on My profile. The drawings show nobody real. They are made by `scripts/faces.cjs` from [Open Peeps](https://www.openpeeps.com/) by Pablo Stanley (CC0 1.0) with DiceBear (MIT).
+
 Migration `0008_levels_attendance_chat.sql` holds the same rules for the database.
 
 ## Explore version and plans
 
-`docs/explore/index.html` is the same app with one meta tag. It opens on the sample centre, and **View as** switches between roles. Adding a child, a therapist, a login or a centre opens the plans (`src/pages/plans.tsx`, limits in `src/lib/mode.ts`). **Start free** makes an empty centre in this browser with room for 3 children and 3 therapists.
+`docs/v1/index.html` is the same app with one meta tag. It opens on the sample centre, and **View as** switches between roles. Adding a child, a therapist, a login or a centre opens the plans (`src/pages/plans.tsx`, limits in `src/lib/mode.ts`). **Start free** makes an empty centre in this browser with room for 3 children and 3 therapists.
 
 No payment is connected. The limits run in the browser, so they show the behaviour only; a live system must check them on the server.
 
@@ -79,7 +86,7 @@ The report text is English only. The font covers Latin letters, so Hindi and Mar
 
 ## Publish
 
-`npm run publish:demo` builds the whole app into one file, `docs/index.html`, and the explore version, `docs/explore/index.html`. Commit and push it, and the workflow in `.github/workflows` puts it on GitHub Pages as the home page.
+`npm run publish:demo` builds the whole app into one file, `docs/v1/login/index.html`, and the explore version, `docs/v1/index.html`. It does not touch the earlier version in `docs/index.html` and `docs/explore`, or the sensory tool in `docs/sensory`. Commit and push it, and the workflow in `.github/workflows` puts it on GitHub Pages.
 
 ## Tests
 

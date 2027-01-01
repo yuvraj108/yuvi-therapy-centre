@@ -1,7 +1,7 @@
 // Progress in pictures. Every shape is drawn from session records; nothing here is a judgement or a score.
 import { useMemo, type ReactNode } from 'react'
 import { Lightbulb } from 'lucide-react'
-import { Badge, Card, Empty, Note, cx } from './kit'
+import { Badge, Card, Empty, Note, cx, Avatar } from './kit'
 import { ChartCard } from './charts'
 import { useApp } from '../lib/store'
 import { TODAY, addDays, addMonths, diffDays, fmt, fmtS, monthShort, monthStart, weekStart } from '../lib/date'
@@ -143,18 +143,23 @@ export function GoalStory({ g, chart }: { g: Goal; chart: ReactNode }) {
 }
 
 /* Children's progress for one therapist, or for the whole centre */
-const seen = (goals: Goal[], byChild: Map<string, Session[]>): Seen[] => goals.map(g => ({ g, t: goalTrend(byChild.get(g.childId) ?? [], g) }))
+export const seen = (goals: Goal[], byChild: Map<string, Session[]>): Seen[] => goals.map(g => ({ g, t: goalTrend(byChild.get(g.childId) ?? [], g) }))
 export const useSeen = (goals: Goal[]) => { const { byChild } = useApp(); return useMemo(() => seen(goals, byChild), [goals, byChild]) }
 function Hero({ list, name, own, tid }: { list: Seen[]; name?: string; own?: boolean; tid?: string }) {
   const won = list.filter(x => x.t === 'Achieved'), up = list.some(x => x.t === 'Improving'), all = new Set(list.map(x => x.g.childId)).size, kids = new Set(won.map(x => x.g.childId)).size, whose = own ? 'your' : name ? `${name}’s` : 'the centre’s'
   return <section className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl bg-[#F1ECFF] p-5"><Picture name={won.length ? 'trophy' : up ? 'climb' : 'road'} size={92} /><div className="min-w-0 flex-1 basis-72"><h2 className="text-[22px] leading-snug font-semibold tracking-tight">{won.length ? `${kids} of ${whose} ${all} children ${kids > 1 ? 'have' : 'has'} reached a goal` : up ? 'Goals are improving right now' : 'Progress will appear here'}</h2><p className="mt-1 mb-3 text-[13px] text-soft">All goals now. The last four weeks compared with the four before.</p><StatusTiles list={list} to={own || !tid ? t => `goals--${t.toLowerCase().replace(/ /g, '-')}` : undefined} /></div></section>
+}
+/** One goal as a short road: where it started, where it is now, where it should be. */
+function Step({ g, l }: { g: Goal; l: Session[] }) {
+  const L = useLook(), lv = useApp().settings.levels, now = goalNow(l, g), a = goalPct(g, g.baseline, lv), b = goalPct(g, now, lv), word = (v: number) => g.method === 'percent' ? `${v}%` : step(lv, Math.round(v)).word
+  return <li className="rounded-xl border border-line p-3"><span className="flex items-center gap-3"><Avatar name={L.ch(g.childId)} size={44} ring={L.cat(g.catId)?.color} /><span className="min-w-0 leading-tight"><A to={`goals--${g.id}`} className="block font-semibold hover:text-brand hover:underline">{g.title}</A><span className="text-[13px] text-soft">{L.ch(g.childId)}</span></span></span><span role="img" aria-label={`${word(g.baseline)} at the start, ${now === null ? 'not counted' : word(now)} now`} className="relative mt-3 block h-2.5 rounded-full bg-slate-100"><span className="absolute inset-y-0 rounded-full bg-peri/60" style={{ width: `${a}%` }} /><span className="anim-grow absolute inset-y-0 rounded-full bg-[#0F766E]" style={{ left: `${a}%`, width: `${Math.max(0, b - a)}%` }} /></span><span className="num mt-1.5 flex justify-between gap-2 text-[13px]"><span className="text-soft">{word(g.baseline)}</span><b className="font-semibold text-[#0B5750]">{now === null ? '' : word(now)}</b></span></li>
 }
 export function Impact({ tid, name, own }: { tid?: string; name?: string; own?: boolean }) {
   const app = useApp(), { db, byChild } = app, goals = useMemo(() => db.goals.filter(g => !tid || g.therapistId === tid), [db.goals, tid]), list = useSeen(goals), won = list.filter(x => x.t === 'Achieved').sort((a, b) => (b.g.closed ?? '').localeCompare(a.g.closed ?? '')), months = monthsIn(addMonths(monthStart(TODAY), -5), TODAY)
   const moved = list.filter(x => x.t === 'Improving').map(x => ({ ...x, d: goalPct(x.g, goalNow(byChild.get(x.g.childId) ?? [], x.g), app.settings.levels) - goalPct(x.g, x.g.baseline, app.settings.levels) })).sort((a, b) => b.d - a.d).slice(0, 4).map(x => x.g)
   if (!goals.length) return <Card><Empty title="No goals yet" text="Progress appears once children have goals and sessions." /></Card>
   return <div className="space-y-5"><Hero list={list} name={name} own={own} tid={tid} />
-    {moved.length > 0 && <section><h2 className="mb-3 text-base font-semibold">Biggest steps forward</h2><GoalCards list={moved} byChild={byChild} who /></section>}
+    {moved.length > 0 && <Card title="Biggest steps forward" sub="From the start of the goal to now"><ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">{moved.map(g => <Step key={g.id} g={g} l={byChild.get(g.childId) ?? []} />)}</ul></Card>}
     <div className="grid items-start gap-5 xl:grid-cols-3"><ChartCard className="xl:col-span-1" title="Goals reached each month" kind="bar" data={months.map(([a, b]) => ({ label: monthShort(a), Goals: won.filter(x => x.g.closed && x.g.closed >= a && x.g.closed <= b).length }))} series={[{ key: 'Goals', color: '#6356C7' }]} h={220} /><Works goals={goals} byChild={byChild} who /><NextIdeas list={list} byChild={byChild} who /></div>
     <Note>This shows how children are doing. It is not a score for {own ? 'you' : name ?? 'a therapist'}: every child starts from a different place.</Note></div>
 }

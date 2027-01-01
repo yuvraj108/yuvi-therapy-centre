@@ -8,6 +8,7 @@ import { DAYS, NOW, TODAY, relDay, addDays, age, dow, fmt, fmtDay, mins, time12,
 import { LEVEL, conflictsFor } from './lib/logic'
 import type { Child, Level, Session } from './lib/types'
 import { A } from './router'
+import { Peers } from './peers'
 
 export const useLook = () => { const { db } = useApp(); return useMemo(() => {
   const m = <T extends { id: string }>(l: T[]) => new Map(l.map(x => [x.id, x])), th = m(db.therapists), ch = m(db.children), ca = m(db.categories), go_ = m(db.goals), tp = m(db.templates)
@@ -55,11 +56,11 @@ export const Need = ({ p, children }: { p: Perm; children: ReactNode }) => useAp
 /* Child header and tabs, shared by every page about one child */
 export const childCrumbs = (c: Child, last?: string): [string, string?][] => { const a = currentApp()!; return [[a.isAdmin ? 'Children' : 'My children', a.isAdmin ? 'children' : 'my-children'], [c.name, last ? `child--${c.id}` : undefined], ...(last ? [[last] as [string]] : [])] }
 export function ChildHead({ c }: { c: Child }) {
-  const app = useApp(), L = useLook(), team = app.db.assignments.filter(a => a.childId === c.id && a.active), next = app.mine.find(s => s.childId === c.id && s.status === 'scheduled' && s.date === TODAY && app.user.therapistId), [sch, setSch] = useState(false), [lev, setLev] = useState(false)
+  const app = useApp(), team = app.db.assignments.filter(a => a.childId === c.id && a.active), next = app.mine.find(s => s.childId === c.id && s.status === 'scheduled' && s.date === TODAY && app.user.therapistId), [sch, setSch] = useState(false), [lev, setLev] = useState(false)
   return <><FlagNotes id={c.id} /><Card pad={false} className="overflow-hidden">
-    <div className="flex flex-wrap items-center gap-4 bg-lavender/18 p-5"><Avatar name={c.name} src={c.photo} size={64} />
+    <div className="flex flex-wrap items-center gap-4 bg-lavender/18 p-5"><Avatar name={c.name} src={c.photo} size={80} />
       <div className="min-w-0 flex-1 basis-64"><div className="flex flex-wrap items-center gap-2"><h1 className="text-[22px] leading-tight font-semibold tracking-tight">{c.name}</h1><Badge>{c.status}</Badge></div><div className="mt-0.5 text-soft">{c.id} · {age(c.dob)} years · Enrolled {fmt(c.enrolled)}</div>{app.can('records') && <div className="mt-1 flex items-center gap-1"><LevelTag v={c.level?.v} />{maySetLevel(app, c.id) && <button type="button" onClick={() => setLev(true)} className="min-h-8 rounded-lg px-2 text-[13px] font-medium text-brand hover:underline">{c.level ? 'Change' : 'Set'}<span className="sr-only"> support level</span></button>}</div>}
-        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">{team.map(a => <A key={a.id} to={app.isAdmin ? `therapist--${a.therapistId}` : `child-team--${c.id}`} className="inline-flex items-center gap-1.5 hover:text-brand hover:underline"><Dot color={L.cat(a.catId)?.color ?? '#94A3B8'} />{L.th(a.therapistId)}{a.primary && <span className="text-[13px] text-soft">(primary)</span>}</A>)}{!team.length && <span className="text-soft">No therapist assigned</span>}<A to={`child-team--${c.id}`} className="font-medium text-brand hover:underline">{app.isAdmin && app.can('team') ? 'Change care team' : 'Care team'}</A></div></div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5"><Peers id={c.id} names />{!team.length && <span className="text-soft">No therapist assigned</span>}<A to={`child-team--${c.id}`} className="font-medium text-brand hover:underline">{app.isAdmin && app.can('team') ? 'Change care team' : 'Care team'}</A></div></div>
       <div className="flex flex-wrap gap-2">{next ? <Button v="primary" icon={Play} to={`session--${next.id}`}>Start {time12(next.start)} session</Button> : c.status === 'active' && (!app.isAdmin || app.can('schedule')) && <Button v="primary" icon={CalendarPlus} onClick={() => setSch(true)}>Schedule</Button>}{app.can('records') && app.can('contribute') && <Button icon={Eye} to={`parent-view--${c.id}`}>Show to parents</Button>}{app.can('records') && <Button icon={MessageCircle} to={`messages--${c.id}`}>Chat</Button>}{app.can('contribute') && <Button icon={FilePlus2} to={`report-new--${c.id}`}>Report</Button>}{app.isAdmin && app.can('team') && <Button icon={Pencil} to={`child-edit--${c.id}`}>Edit</Button>}</div>
     </div>
     {sch && <ScheduleModal init={{ childId: c.id }} onClose={() => setSch(false)} />}{lev && <LevelModal c={c} onClose={() => setLev(false)} />}

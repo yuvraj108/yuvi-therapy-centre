@@ -5,12 +5,14 @@ import { useSyncExternalStore } from 'react'
 import { SEED_CREDS, hashPassword, type Cred } from './creds.ts'
 import { defaultPerms, makeCategories, makeSettings, makeTemplates, seed } from './seed.ts'
 import { EXPLORE } from './mode.ts'
+import { chosen } from './faces.ts'
 import { NOW, TODAY, addDays, addMonths, fmt, monthStart, quarterStart, weekStart } from './date.ts'
 import { daysUntil, needsNotes, noOutcome, reportName, reportsDue, weekDue, weekLoad } from './logic.ts'
 import type { Audit, Centre, Coll, DB, Message, Permissions, Session, Settings, User } from './types.ts'
 
 export interface State { v?: number; db: DB; perms: Record<string, Permissions>; read: string[]; userId: string | null; centreId: string; drafts: Record<string, unknown>; recent: string[]; creds: Record<string, Cred>; locks: Record<string, { n: number; at: number }>; asks: string[] }
-const KEY = EXPLORE ? 'yuvi.explore.v1' : 'yuvi.v1', base = seed()
+// Its own place in the browser, so this version and the first one never touch each other’s records.
+const KEY = EXPLORE ? 'yuvi.one.explore' : 'yuvi.one', base = seed()
 export const isSample = (centreId: string) => base.db.centres.some(c => c.id === centreId)
 const baseMap = Object.fromEntries(Object.entries(base.db).map(([k, l]) => [k, new Map((l as { id: string }[]).map(x => [x.id, x]))])) as Record<Coll, Map<string, unknown>>
 const fresh = (): State => ({ db: base.db, perms: base.perms, read: [], userId: EXPLORE ? 'U01' : null, centreId: 'YC1', drafts: {}, recent: [], creds: SEED_CREDS, locks: {}, asks: [] })
@@ -137,6 +139,7 @@ function scope(s: State): App | null {
   const people = s.db.users.filter(u => u.centreIds.includes(s.centreId) && u.status !== 'suspended' && u.role !== 'parent').map(u => ({ id: u.id, name: u.name, email: '', role: u.role, job: u.job, therapistId: u.therapistId, centreIds: [s.centreId], status: u.status, ...(u.profile?.photo ? { profile: { ...blank, photo: u.profile.photo } } : {}) }))
   const team = (k: string) => people.filter(u => { const q = s.perms[u.therapistId ?? u.id]; return u.role === 'admin' || !!q?.records && (q.allChildren || assignments.some(a => a.childId === k && a.therapistId === u.therapistId && (a.active || (a.readUntil ?? '') >= TODAY))) })
   const flags = new Map<string, Message[]>(); for (const m of db.messages) if (m.childId && m.important && !m.done) flags.set(m.childId, [...flags.get(m.childId) ?? [], m])
+  chosen.clear(); for (const t of db.therapists) if (t.photo) chosen.set(t.name, t.photo); for (const u of people) if (u.profile?.photo) chosen.set(u.name, u.profile.photo); for (const c of db.children) if (c.photo) chosen.set(c.name, c.photo)
   const notices = buildNotices(db, user, isAdmin, can, mine, asks), read = s.read.flatMap(x => !x.includes('|') ? [x] : x.startsWith(user.id + '|') ? [x.slice(user.id.length + 1)] : [])
   return { db, user, centreId: s.centreId, settings: db.settings[0], can, isAdmin, owner, mustChange: !EXPLORE && !!s.creds[user.id]?.temp, asks, byChild, notices, read, unread: notices.filter(n => !read.includes(n.id)).length, perms: s.perms, people, team, flags, unseen: db.messages.filter(m => m.by !== user.id && !read.includes('m-' + m.id) && (!isSample(s.centreId) || m.at >= addDays(TODAY, -1))), mine, recent: s.recent, drafts: s.drafts, centres: EXPLORE ? s.db.centres.map(c => ({ id: c.id, admin: s.db.users.find(u => u.role === 'admin' && u.centreIds.includes(c.id))?.id ?? '' })) : [], mates: EXPLORE ? s.db.users.filter(u => u.centreIds.includes(s.centreId) && u.status !== 'suspended').reverse() : [] }
 }

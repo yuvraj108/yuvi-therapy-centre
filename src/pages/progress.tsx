@@ -1,31 +1,30 @@
 // Screens 37–41: progress overview, daily, weekly, monthly, quarterly. All figures derive from session records.
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Activity as Act, Baby, CalendarDays, CalendarX, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, FilePlus2, FileText, Star, Target, TrendingUp, UsersRound } from 'lucide-react'
-import { Badge, Bar, Button, Card, Empty, Filters, IconButton, KV, Kpi, Kpis, Note, Page, Person, Select, Table, Tabs, Timeline, cx, FilterBar, type Picks } from '../ui/kit'
+import { Badge, Bar, Button, Card, Empty, Filters, IconButton, KV, Kpi, Kpis, Note, Page, Select, Table, Timeline, cx, Drop } from '../ui/kit'
 import { ChartCard } from '../ui/charts'
 import { useApp } from '../lib/store'
 import { TODAY, addDays, addMonths, dow, fmt, fmtDay, fmtS, monthEnd, monthName, monthShort, monthStart, quarterEnd, quarterLabel, quarterStart, range, weekStart } from '../lib/date'
-import { attendance, dataState, documented, goalFmt, goalPct, goalPoints, goalTrend, goalValue, levelName, monthsIn, reportName, sectionScores, summarise, weeksIn, hit } from '../lib/logic'
+import { attendance, dataState, documented, goalFmt, goalPct, goalPoints, goalTrend, goalValue, levelName, monthsIn, reportName, sectionScores, summarise, weeksIn } from '../lib/logic'
 import type { Activity, Child, Goal, Session } from '../lib/types'
 import { A, go } from '../router'
-import { CatTag, Missing, Need, useLook, levelOf, useGroups } from '../common'
-import { childRows, sessionTo } from './children'
-import { GoalDots, Impact, useSeen } from '../ui/visual'
+import { CatTag, Missing, Need, useLook } from '../common'
+import { sessionTo } from './children'
+import { Impact } from '../ui/visual'
+import { LookAt } from './goals'
 
 const VIEWS: [string, string][] = [['progress', 'Overview'], ['progress-daily', 'Daily'], ['progress-weekly', 'Weekly'], ['progress-monthly', 'Monthly'], ['progress-quarterly', 'Quarterly']]
 function Frame({ view, id, children }: { view: string; id?: string; children: (c: Child, l: Session[], gs: Goal[]) => ReactNode }) {
   const app = useApp(), kids = app.db.children, c = kids.find(x => x.id === id) ?? (id ? undefined : kids.find(x => x.id === app.recent[0]) ?? kids.find(x => x.status === 'active'))
   if (!c) return kids.length ? <Missing what="Child" /> : <Page title="Progress"><Card><Empty icon={TrendingUp} title="No children yet" text="Progress appears once children have sessions." /></Card></Page>
-  return <Page title={<A to={`child--${c.id}`} className="hover:underline">{c.name}</A>} crumbs={[['Progress', 'progress'], [VIEWS.find(v => v[0] === view)![1]]]} actions={<><Select aria-label="Child" className="!w-56" value={c.id} onChange={e => go(`${view}--${e.target.value}`)} options={[...kids].sort((a, b) => a.name.localeCompare(b.name)).map(k => [k.id, k.name])} />{app.can('contribute') && <Button icon={FilePlus2} to={`report-new--${c.id}--${({ 'progress-weekly': 'weekly', 'progress-monthly': 'monthly', 'progress-daily': 'daily' } as Record<string, string>)[view] ?? 'quarterly'}`}>Report</Button>}</>}><Tabs tabs={VIEWS} at={view} set={k => go(`${k}--${c.id}`)} /><div key={c.id + view} className="anim-fade space-y-5">{children(c, app.byChild.get(c.id) ?? [], app.db.goals.filter(g => g.childId === c.id))}</div></Page>
+  return <Page title={<A to={`child--${c.id}`} className="hover:underline">{c.name}</A>} crumbs={[['Goals and progress', 'progress'], [VIEWS.find(v => v[0] === view)![1]]]} actions={<><LookAt at="child" /><Drop label="Child" value={c.id} set={v => go(`${view}--${v}`)} options={[...kids].sort((a, b) => a.name.localeCompare(b.name)).map(k => [k.id, k.name])} /><Drop label="Period" icon={CalendarDays} value={view} set={v => go(`${v}--${c.id}`)} options={VIEWS} />{app.can('contribute') && <Button icon={FilePlus2} to={`report-new--${c.id}--${({ 'progress-weekly': 'weekly', 'progress-monthly': 'monthly', 'progress-daily': 'daily' } as Record<string, string>)[view] ?? 'quarterly'}`}>Report</Button>}</>}><div key={c.id + view} className="anim-fade space-y-5">{children(c, app.byChild.get(c.id) ?? [], app.db.goals.filter(g => g.childId === c.id))}</div></Page>
 }
 /* Without a child, Progress lists everyone so you can pick */
 export function Progress({ id }: { id?: string }) {
-  const app = useApp(), all = useMemo(() => childRows(app).filter(r => r.status === 'active'), [app]), [q, setQ] = useState(''), [f, setF] = useState<Picks>({}), groups = [...useGroups({ who: app.isAdmin }), { key: 'pr', label: 'Progress', options: ['Improving', 'Steady', 'Needs attention', 'Not enough data', 'No goals'] }], rows = all.filter(r => (!q || (r.name + r.id).toLowerCase().includes(q.toLowerCase())) && hit(f.cat, ...r.catIds) && hit(f.th, ...r.team.map(a => a.therapistId)) && hit(f.lv, levelOf(r)) && hit(f.pr, r.progress)), order = ['Needs attention', 'Steady', 'Not enough data', 'Improving', 'No goals']
+  const app = useApp()
   if (id) return <Frame view="progress" id={id}>{c => <ProgressBody c={c} />}</Frame>
-  return <Page title={app.isAdmin ? 'Progress' : 'My children’s progress'} sub="Drawn from session records"><Impact tid={app.isAdmin ? undefined : app.user.therapistId} own={!app.isAdmin} /><Card pad={false} title="Each child" sub="One circle for each goal. Open a child for daily, weekly, monthly and quarterly progress."><div className="px-5 pb-4"><FilterBar q={q} setQ={setQ} placeholder="Search child" groups={groups} value={f} set={setF} shown={rows.length} total={all.length} noun="children" /></div><Table rows={rows} size={12} init={['s', 1]} onRow={r => go(`progress--${r.id}`)} empty={<Empty title={all.length ? 'No children match' : 'No children yet'} />} cols={[{ key: 'n', label: 'Child', sort: r => r.name, cell: r => <Person size={32} name={r.name} to={`progress--${r.id}`} sub={r.id} /> }, { key: 't', label: 'Therapies', cell: r => <span className="flex flex-wrap gap-x-3 max-md:justify-end">{r.catIds.map(c => <CatTag key={c} id={c} short />)}</span> }, { key: 'g', label: 'Goals', sort: r => r.goals, cell: r => <Dots id={r.id} /> }, { key: 'a', label: 'Attendance this quarter', right: true, cell: r => { const p = attendance((app.byChild.get(r.id) ?? []).filter(s => s.date >= quarterStart(TODAY))).pct; return p === null ? 'No data' : `${p}%` } }, { key: 's', label: 'Progress', sort: r => order.indexOf(r.progress), cell: r => <Badge>{r.progress}</Badge> }]} /></Card></Page>
+  return <Page title={app.isAdmin ? 'Goals and progress' : 'My goals and progress'} sub="Drawn from session records" actions={<LookAt at="progress" />}><Impact tid={app.isAdmin ? undefined : app.user.therapistId} own={!app.isAdmin} /></Page>
 }
-
-const Dots = ({ id }: { id: string }) => { const { db } = useApp(); return <GoalDots list={useSeen(useMemo(() => db.goals.filter(g => g.childId === id), [db.goals, id]))} /> }
 
 /* 37. Results and the timeline have their home here; the child page links to it. */
 function ProgressBody({ c }: { c: Child }) {

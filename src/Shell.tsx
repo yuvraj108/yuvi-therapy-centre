@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { BarChart3, Bell, Building2, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronsLeft, ClipboardCheck, ClipboardList, FileText, HeartHandshake, LayoutDashboard, LogOut, Menu as MenuIcon, MessagesSquare, NotebookPen, Plus, RotateCcw, Search, Settings2, Target, TrendingUp, KeyRound, UserRound, Users, X } from 'lucide-react'
+import { BarChart3, Bell, Building2, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronsLeft, ClipboardCheck, ClipboardList, FileText, HeartHandshake, LayoutDashboard, LogOut, Menu as MenuIcon, MessagesSquare, NotebookPen, Plus, RotateCcw, Search, Settings2, Target, KeyRound, UserRound, Users, X } from 'lucide-react'
 import { A, go, useRoute } from './router'
 import { Avatar, IconButton, Menu, MenuItem, confirmDo, cx, toast, type Icon } from './ui/kit'
 import { resetDemo, useSaveFailed, set, signOut, useApp, type App, type Perm } from './lib/store'
@@ -15,7 +15,7 @@ type Item = { label: string; icon: Icon; to: string; also?: string[]; kids?: [st
 type Group = [string, Item[]]
 const ADMIN: Group[] = [
   ['Daily operations', [
-    { label: 'Dashboard', icon: LayoutDashboard, to: 'dashboard', need: 'records' },
+    { label: 'Dashboard', icon: LayoutDashboard, to: 'dashboard' },
     { label: 'Calendar', icon: CalendarDays, to: 'calendar', need: 'schedule' },
     { label: 'Attendance', icon: CalendarCheck, to: 'attendance' },
     { label: 'Messages', icon: MessagesSquare, to: 'messages' },
@@ -24,7 +24,7 @@ const ADMIN: Group[] = [
   ]],
   ['Clinical', [
     { label: 'Assessments', icon: ClipboardCheck, to: 'assessments', need: 'records', also: ['assessment-run', 'assessment-result', 'assessment-history', 'assessment-report', 'assessment-builder'], kids: [['Overview', 'assessments'], ['Library', 'assessment-library']] },
-    { label: 'Goals & progress', icon: Target, to: 'goals', need: 'records', also: ['progress-daily', 'progress-weekly', 'progress-monthly', 'progress-quarterly'], kids: [['Goals', 'goals'], ['Progress', 'progress']] },
+    { label: 'Goals & progress', icon: Target, to: 'progress', need: 'records', also: ['goals', 'progress-daily', 'progress-weekly', 'progress-monthly', 'progress-quarterly'] },
     { label: 'Reports', icon: FileText, to: 'reports', need: 'records', also: ['report', 'report-new'], kids: [['Overview', 'reports'], ['Family reports', 'family-report'], ['Approval', 'report-approval'], ['History', 'report-history'], ['Export centre', 'exports']] },
   ]],
   ['Centre & admin', [
@@ -38,8 +38,7 @@ const ADMIN: Group[] = [
 const THER: Item[] = [
   { label: 'My dashboard', icon: LayoutDashboard, to: 'my-dashboard' }, { label: 'My children', icon: Users, to: 'my-children', also: ['child', 'child-history', 'child-team', 'child-attendance', 'child-documents'] },
   { label: 'My schedule', icon: CalendarDays, to: 'my-schedule' }, { label: 'Attendance', icon: CalendarCheck, to: 'attendance' }, { label: 'Messages', icon: MessagesSquare, to: 'messages' }, { label: 'Assessments', icon: ClipboardCheck, to: 'assessments', also: ['assessment-run', 'assessment-result', 'assessment-history', 'assessment-report', 'assessment-builder'], kids: [['Overview', 'assessments'], ['Library', 'assessment-library']] },
-  { label: 'Daily sessions', icon: ClipboardList, to: 'sessions', also: ['session', 'session-notes', 'session-goals', 'session-review'] }, { label: 'My goals', icon: Target, to: 'goals' },
-  { label: 'Progress', icon: TrendingUp, to: 'progress', also: ['progress-daily', 'progress-weekly', 'progress-monthly', 'progress-quarterly'] },
+  { label: 'Daily sessions', icon: ClipboardList, to: 'sessions', also: ['session', 'session-notes', 'session-goals', 'session-review'] }, { label: 'Goals & progress', icon: Target, to: 'progress', also: ['goals', 'progress-daily', 'progress-weekly', 'progress-monthly', 'progress-quarterly'] },
   { label: 'Reports', icon: FileText, to: 'reports', also: ['report', 'report-new'], kids: [['Overview', 'reports'], ['Family reports', 'family-report'], ['Approval', 'report-approval', 'approve'], ['History', 'report-history'], ['Export centre', 'exports', 'download']] },
 ]
 export const Logo = ({ size = 32, text = true }: { size?: number; text?: boolean }) => <span className="flex items-center gap-2.5"><svg width={size} height={size} viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="9" fill="#6356C7" /><path d="M9 9.5 16 18M23 9.5 13.5 23" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" /><circle cx="22.8" cy="22" r="2.4" fill="#FFD6FF" /></svg>{text && <span className="text-xl font-bold tracking-tight">YUVi</span>}</span>
