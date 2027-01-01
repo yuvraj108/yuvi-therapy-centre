@@ -16,7 +16,8 @@
     "samples": "node --experimental-strip-types scripts/family-samples.ts samples",
     "test:family": "node --experimental-strip-types scripts/family-samples.ts samples all",
     "test:repeat": "node scripts/repeat.cjs",
-    "test:sensory": "node scripts/sensory.cjs"
+    "test:sensory": "node scripts/sensory.cjs",
+    "test:ux": "node scripts/ux.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",

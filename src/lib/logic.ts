@@ -1,6 +1,6 @@
 // Derived metrics. Nothing here is stored: every summary is recomputed from session,
 // goal and assessment records, so weekly, monthly and quarterly figures always agree.
-import type { Activity, Assessment, Block, Child, DB, Doc, Goal, Report, ReportType, Session, Template } from './types.ts'
+import type { Therapist, Activity, Assessment, Block, Child, DB, Doc, Goal, Report, ReportType, Session, Template } from './types.ts'
 import { TODAY, NOW, addDays, addMonths, age, diffDays, fmt, fmtS, mins, monthEnd, monthName, monthShort, monthStart, quarterEnd, quarterLabel, quarterStart, range, weekStart } from './date.ts'
 
 export const documented = (s: Session) => s.status === 'completed' && (s.doc === 'submitted' || s.doc === 'review' || s.doc === 'amending')
@@ -208,3 +208,5 @@ export function buildAssessmentDoc(db: DB, a: Assessment): Doc {
   }
 }
 export const daysUntil = (d: string) => diffDays(TODAY, d)
+/** Sessions of one therapist in the week of `ref`, and whether that is more than agreed. */
+export const weekLoad = (t: Therapist, sessions: Session[], ref = TODAY) => { const w = weekStart(ref), l = sessions.filter(s => s.therapistId === t.id && s.date >= w && s.date <= addDays(w, 6) && live(s)); return { n: l.length, list: l, over: l.length > t.capacity } }

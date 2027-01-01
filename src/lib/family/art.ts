@@ -52,7 +52,7 @@ export const STATUS = {
 } as const satisfies Record<string, { word: string; g: Glyph; c: string; bg: string }>
 export type StatusKey = keyof typeof STATUS
 /** Five amounts of help, least independent first. Light to dark violet. */
-export const HELP: { word: string; g: Glyph; f: string; ink: string }[] = [{ word: 'Not yet', g: 'circle-dashed', f: '#F1EFFC', ink: '#3E338F' }, { word: 'Hand help', g: 'hand-heart', f: '#DAD3FB', ink: '#3E338F' }, { word: 'Pointing', g: 'pointer', f: '#B5A8F2', ink: '#2A2168' }, { word: 'Reminding', g: 'message-circle', f: '#7D6EDB', ink: '#FFFFFF' }, { word: 'By self', g: 'person-arms-spread', f: '#4A3CB0', ink: '#FFFFFF' }]
+export const HELP: { word: string; g: Glyph; f: string; ink: string }[] = [{ word: 'Not yet', g: 'circle-dashed', f: '#F1EFFC', ink: '#3E338F' }, { word: 'Hand help', g: 'hand-heart', f: '#DAD3FB', ink: '#3E338F' }, { word: 'Pointing', g: 'pointer', f: '#B5A8F2', ink: '#2A2168' }, { word: 'Reminding', g: 'message-circle', f: '#6F60D2', ink: '#FFFFFF' }, { word: 'By self', g: 'person-arms-spread', f: '#4A3CB0', ink: '#FFFFFF' }]
 /* The four kinds of evidence, always labelled the same way. */
 export const VOICE = { measured: ['We counted', 'ruler', '#5546BD'], saw: ['We saw', 'eye', '#2F5FB3'], told: ['You told us', 'house', '#A2348F'], think: ['What we think', 'lightbulb', '#A8480A'] } as const satisfies Record<string, readonly [string, Glyph, string]>
 export { BRAND, GOLD }

@@ -6,7 +6,7 @@ import { SEED_CREDS, hashPassword, type Cred } from './creds.ts'
 import { defaultPerms, makeCategories, makeSettings, makeTemplates, seed } from './seed.ts'
 import { EXPLORE } from './mode.ts'
 import { NOW, TODAY, addDays, addMonths, fmt, monthStart, quarterStart, weekStart } from './date.ts'
-import { daysUntil, needsNotes, noOutcome, reportName, reportsDue, weekDue } from './logic.ts'
+import { daysUntil, needsNotes, noOutcome, reportName, reportsDue, weekDue, weekLoad } from './logic.ts'
 import type { Audit, Centre, Coll, DB, Permissions, Session, Settings, User } from './types.ts'
 
 export interface State { v?: number; db: DB; perms: Record<string, Permissions>; read: string[]; userId: string | null; centreId: string; drafts: Record<string, unknown>; recent: string[]; creds: Record<string, Cred>; locks: Record<string, { n: number; at: number }>; asks: string[] }
@@ -40,20 +40,25 @@ let state = load(), saveError = false
 const subs = new Set<() => void>()
 let timer: ReturnType<typeof setTimeout> | undefined
 function persist() {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    const over: Record<string, unknown[]> = {}, gone: Record<string, string[]> = {}
-    for (const [k, l] of Object.entries(state.db)) if (l !== base.db[k as Coll]) {
-      const m = baseMap[k as Coll], ids = new Set((l as { id: string }[]).map(x => x.id))
-      over[k] = (l as { id: string }[]).filter(x => m.get(x.id) !== x); gone[k] = [...m.keys()].filter(i => !ids.has(i))
-    }
-    try { localStorage.setItem(KEY, JSON.stringify({ v: 2, over, gone, perms: state.perms, read: state.read, userId: state.userId, centreId: state.centreId, drafts: state.drafts, recent: state.recent, creds: state.creds, locks: state.locks, asks: state.asks })); saveError = false } catch { saveError = true }
-  }, 150)
+  clearTimeout(timer); timer = setTimeout(write, 150)
+}
+function write() {
+  clearTimeout(timer); timer = undefined
+  const over: Record<string, unknown[]> = {}, gone: Record<string, string[]> = {}
+  for (const [k, l] of Object.entries(state.db)) if (l !== base.db[k as Coll]) {
+    const m = baseMap[k as Coll], ids = new Set((l as { id: string }[]).map(x => x.id))
+    over[k] = (l as { id: string }[]).filter(x => m.get(x.id) !== x); gone[k] = [...m.keys()].filter(i => !ids.has(i))
+  }
+  const was = saveError
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 2, over, gone, perms: state.perms, read: state.read, userId: state.userId, centreId: state.centreId, drafts: state.drafts, recent: state.recent, creds: state.creds, locks: state.locks, asks: state.asks })); saveError = false } catch { saveError = true }
+  if (was !== saveError) subs.forEach(f => f())
 }
 export const saveFailed = () => saveError
+// The write waits a moment so that fast typing is one write. Closing the page must not lose that moment.
+if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (timer) write() })
 export const get = () => state
 export function set(p: Partial<State>) { state = { ...state, ...p }; persist(); subs.forEach(f => f()) }
-export function resetDemo() { const { userId } = state; state = { ...fresh(), ...(EXPLORE ? {} : { userId }) }; persist(); subs.forEach(f => f()) }
+export function resetDemo() { const { userId } = state; state = settle({ ...fresh(), ...(EXPLORE ? {} : { userId }) }); persist(); subs.forEach(f => f()) }
 
 /* Writes */
 type Rec<K extends Coll> = DB[K][number]
@@ -98,7 +103,7 @@ export function createCentre(c: Omit<Centre, 'id'>, s: Partial<Settings>, cats: 
 }
 
 /* The no-login version. Looking through someone's eyes is not a sign-in, so nothing is logged. */
-export function viewAs(id: string, centreId?: string) { const u = state.db.users.find(x => x.id === id); if (!u) return; set({ userId: id, centreId: centreId ?? (u.centreIds.includes(state.centreId) ? state.centreId : u.centreIds[0]), recent: [] }); location.hash = 'home' }
+export function viewAs(id: string, centreId?: string) { const u = state.db.users.find(x => x.id === id); if (!u) return; set(settle({ ...state, userId: id, centreId: centreId ?? (u.centreIds.includes(state.centreId) ? state.centreId : u.centreIds[0]), recent: [] })); location.hash = 'home' }
 export function startFree(centre: string, name: string, cats: string[]) {
   const id = newId('U'); put('users', { id, name, email: '', role: 'admin', centreIds: [], status: 'active' }); set({ userId: id, recent: [] })
   set({ centreId: createCentre({ name: centre, type: 'Multidisciplinary therapy centre', address: '', city: '', phone: '', email: '', website: '', languages: ['English'], reportFooter: 'Confidential. Contains information about a child.', status: 'active' }, {}, cats) })
@@ -126,8 +131,8 @@ function scope(s: State): App | null {
   db.sessions = [...byChild.values()].flat().sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
   const mine = user.therapistId ? db.sessions.filter(x => x.therapistId === user.therapistId) : db.sessions
   const asks = can('staff') ? s.asks.filter(i => db.users.some(u => u.id === i && (owner || u.role !== 'admin'))) : []
-  const notices = buildNotices(db, user, isAdmin, can, mine, asks)
-  return { db, user, centreId: s.centreId, settings: db.settings[0], can, isAdmin, owner, mustChange: !EXPLORE && !!s.creds[user.id]?.temp, asks, byChild, notices, read: s.read, unread: notices.filter(n => !s.read.includes(n.id)).length, perms: s.perms, mine, recent: s.recent, drafts: s.drafts, centres: EXPLORE ? s.db.centres.map(c => ({ id: c.id, admin: s.db.users.find(u => u.role === 'admin' && u.centreIds.includes(c.id))?.id ?? '' })) : [], mates: EXPLORE ? s.db.users.filter(u => u.centreIds.includes(s.centreId) && u.status !== 'suspended').reverse() : [] }
+  const notices = buildNotices(db, user, isAdmin, can, mine, asks), read = s.read.flatMap(x => !x.includes('|') ? [x] : x.startsWith(user.id + '|') ? [x.slice(user.id.length + 1)] : [])
+  return { db, user, centreId: s.centreId, settings: db.settings[0], can, isAdmin, owner, mustChange: !EXPLORE && !!s.creds[user.id]?.temp, asks, byChild, notices, read, unread: notices.filter(n => !read.includes(n.id)).length, perms: s.perms, mine, recent: s.recent, drafts: s.drafts, centres: EXPLORE ? s.db.centres.map(c => ({ id: c.id, admin: s.db.users.find(u => u.role === 'admin' && u.centreIds.includes(c.id))?.id ?? '' })) : [], mates: EXPLORE ? s.db.users.filter(u => u.centreIds.includes(s.centreId) && u.status !== 'suspended').reverse() : [] }
 }
 /** What colleagues without staff access may see of a profile: the working part, never the private part. */
 const open = (u: User): User => u.profile ? { ...u, profile: { ...u.profile, phone: '', emergency: { name: '', relation: '', phone: '' }, checks: {}, licence: u.profile.licence && { ...u.profile.licence, number: '', until: '' } } } : u
@@ -137,6 +142,7 @@ function buildNotices(db: DB, user: User, isAdmin: boolean, can: (p: Perm) => bo
   if (can('staff')) for (const u of db.users) if (u.status === 'invited') add({ id: 'i-' + u.id, group: 'Informational', kind: 'New login', title: `${u.name} has not signed in yet`, detail: u.email, to: 'users' })
   // Licences end. Remind the person, and whoever manages staff, two months ahead.
   for (const u of db.users) if (u.profile?.licence?.until && u.status !== 'suspended' && (u.id === user.id || user.role === 'admin' || (can('staff') && u.therapistId))) { const d = daysUntil(u.profile.licence.until), self = u.id === user.id; if (d <= 60) add({ id: `c-${u.id}-${u.profile.licence.until}`, group: d < 0 ? 'Urgent' : 'Due soon', kind: 'Licence', title: `${self ? 'Your' : `${u.name}’s`} licence ${d < 0 ? 'has ended' : 'ends soon'}`, detail: fmt(u.profile.licence.until), to: `profile--${u.id}` }) }
+  if (isAdmin && can('schedule')) for (const t of db.therapists) { const w = weekLoad(t, db.sessions); if (w.over) add({ id: `l-${t.id}-${weekStart(TODAY)}`, group: 'Urgent', kind: 'Overbooked', title: `${t.name} is overbooked this week`, detail: `${w.n} sessions, ${t.capacity} agreed`, to: 'workload' }) }
   if (!can('records')) return out
   if (!isAdmin) for (const a of db.assignments) if (a.active && a.since === TODAY && a.therapistId === user.therapistId) { const n = db.assignments.find(x => x.childId === a.childId && x.handover && x.until === TODAY); add({ id: 'h-' + a.id, group: 'Due soon', kind: 'New child', title: `${db.children.find(c => c.id === a.childId)?.name} joined your list`, detail: n ? 'Read the handover note' : 'Open the profile', to: n ? `child-team--${a.childId}` : `child--${a.childId}` }) }
   for (const s of mine.filter(needsNotes).reverse()) { const late = s.date < addDays(TODAY, -1); add({ id: 'n-' + s.id, group: late ? 'Urgent' : 'Due soon', kind: 'Missing notes', title: `Session notes missing for ${nm(s.childId)}`, detail: `${fmt(s.date)}, ${db.therapists.find(t => t.id === s.therapistId)?.name}`, to: `session-notes--${s.id}` }) }
@@ -158,10 +164,27 @@ function buildNotices(db: DB, user: User, isAdmin: boolean, can: (p: Perm) => bo
   for (const d of reportsDue(db)) if (d.type === 'quarterly' && !d.report && daysUntil(d.due) <= 7 && (isAdmin || db.assignments.some(a => a.childId === d.child.id && a.primary && a.therapistId === user.therapistId))) add({ id: `q-${d.child.id}-${d.start}`, group: 'Due soon', kind: 'Quarterly report', title: `Quarterly report due for ${d.child.name}`, detail: `Due ${fmt(d.due)}`, to: `report-new--${d.child.id}--quarterly` })
   return out
 }
+/* Read marks belong to one person, as `user|notice`, so that one login reading a notice does not hide it from another. Marks saved by earlier versions have no name and count for everyone. */
+const mark = (ids: string[]) => ids.map(i => `${state.userId}|${i}`)
+export const markRead = (ids: string[]) => set({ read: [...new Set([...state.read, ...mark(ids)])] })
+export const markUnread = (id: string) => set({ read: state.read.filter(x => x !== id && x !== mark([id])[0]) })
+/** The sample centre has months of history. A first visitor sees only the few things that need an answer as new; the rest is there, already read. */
+const LEAD: ((n: Notice) => boolean)[] = [n => n.kind === 'Outcome missing', n => n.kind === 'Overbooked', n => /ssessment$/.test(n.kind) && n.group === 'Urgent', n => n.kind === 'Revision']
+function settle(s: State): State {
+  const done = `${s.userId}|*`; if (!EXPLORE || !isSample(s.centreId) || s.read.includes(done)) return s
+  const a = scope(s); if (!a) return s
+  const open = a.notices.filter(n => !a.read.includes(n.id)), keep = new Set<Notice>()
+  for (const f of LEAD) { const n = open.findLast(f); if (n) keep.add(n) }
+  // Roles without those four get one of each other kind, the urgent ones first.
+  for (const g of ['Urgent', 'Due soon']) for (const n of open) if (keep.size < 4 && n.group === g && ![...keep].some(k => k.kind === n.kind)) keep.add(n)
+  return { ...s, read: [...s.read, done, ...open.filter(n => !keep.has(n)).map(n => `${s.userId}|${n.id}`)] }
+}
+state = settle(state)
 let last: State | null = null, app: App | null = null
 const current = () => { if (last !== state) { app = scope(state); last = state } return app }
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const useApp = () => useSyncExternalStore(sub, current)!
+export const useSaveFailed = () => useSyncExternalStore(sub, saveFailed)
 export const useAuthed = () => useSyncExternalStore(sub, () => state.userId)
 export const currentApp = () => current()!
 export function touchChild(id: string) { if (state.recent[0] !== id) set({ recent: [id, ...state.recent.filter(x => x !== id)].slice(0, 6) }) }

@@ -1,7 +1,7 @@
 // Pieces shared by several modules: lookups, tags, child header, scheduling dialog, file saving.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CalendarPlus, Eye, FilePlus2, Lock, Pencil, Play, ShieldX, X } from 'lucide-react'
-import { Avatar, Badge, Button, Card, Chips, Dot, Empty, Field, Input, Modal, Note, Page, Select, cx, toast } from './ui/kit'
+import { RequiredNote, Avatar, Badge, Button, Card, Chips, Dot, Empty, Field, Input, Modal, Note, Page, Select, cx, toast } from './ui/kit'
 import { currentApp, get, log, newId, patch, put, useApp, type Perm } from './lib/store'
 import { save } from './lib/export'
 import { DAYS, TODAY, addDays, age, dow, fmt, fmtDay, mins, time12, toTime } from './lib/date'
@@ -82,6 +82,7 @@ export function ScheduleModal({ init = {}, edit, onClose }: { init?: Init; edit?
   const offer = db.therapists.filter(t => t.status !== 'inactive'), byFit = [...offer.filter(t => t.catIds.includes(cat)), ...offer.filter(t => !t.catIds.includes(cat))].map(t => [t.id, `${t.name}${t.catIds.includes(cat) ? '' : `, ${L.cat(t.catIds[0])?.short}`}`] as [string, string])
   return <Modal wide={boss} title={settled ? 'Correct session details' : edit ? 'Edit or move session' : 'Schedule session'} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button v="primary" onClick={submit} disabled={tried && bad}>{edit ? 'Save changes' : clash.length && boss ? 'Book anyway' : slots.length > 1 ? `Schedule ${slots.length} sessions` : 'Schedule'}</Button></>}>
     <div className="grid gap-4 sm:grid-cols-2">
+      <RequiredNote className="sm:col-span-2" />
       <Field label={boss && !edit ? 'Children' : 'Child'} req error={tried && eChild} hint={boss && !edit && kidIds.length === 1 ? 'Add more children for a group session' : undefined}>{edit ? <Input disabled value={L.ch(edit.childId)} /> : <span className="block"><Select aria-label="Child" blank={kidIds.length ? boss ? 'Add another child' : 'Change child' : 'Choose a child'} value="" onChange={e => e.target.value && (setKids(boss ? [...kidIds, e.target.value] : [e.target.value]), setCat(cat0))} options={kids.filter(c => !kidIds.includes(c.id)).map(c => [c.id, `${c.name} (${c.id})`])} /><Picked ids={kidIds} name={L.ch} drop={i => setKids(kidIds.filter(x => x !== i))} /></span>}</Field>
       <Field label="Therapy"><Select aria-label="Therapy" disabled={written} value={cat} onChange={e => { setCat(e.target.value); if (!edit && !init.therapistId) setThs(null) }} options={db.categories.filter(c => boss ? c.active || c.id === cat : team.some(a => a.catId === c.id) || c.id === cat).map(c => [c.id, c.name])} /></Field>
       {boss && <Field label={edit ? 'Therapist' : 'Therapists'} req className="sm:col-span-2" error={(tried || fresh.length > 0) && eTh} hint={written ? 'Locked, because this therapist wrote the notes' : undefined}>{edit ? <Select aria-label="Therapist" disabled={written} value={ths[0] ?? ''} onChange={e => setThs([e.target.value])} options={byFit} /> : <span className="block"><Select aria-label="Therapist" blank={ths.length ? 'Add another therapist' : 'Choose a therapist'} value="" onChange={e => e.target.value && setThs([...ths, e.target.value])} options={byFit.filter(o => !ths.includes(o[0]))} /><Picked ids={ths} name={L.th} drop={i => setThs(ths.filter(x => x !== i))} /></span>}</Field>}

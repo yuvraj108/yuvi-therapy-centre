@@ -5,7 +5,9 @@
   /* Brand pastels */
   --color-pink: #FFD6FF; --color-lavender: #E7C6FF; --color-peri: #C8B6FF; --color-periblue: #B8C0FF; --color-powder: #BBD0FF;
   /* Functional */
-  --color-canvas: #F8FAFC; --color-ink: #1E293B; --color-soft: #64748B; --color-muted: #94A3B8; --color-line: #E2E8F0;
+  --color-canvas: #F8FAFC; --color-ink: #1E293B; --color-soft: #586579; --color-muted: #94A3B8;
+  /* Edges of things people fill in or choose need 3:1 (WCAG 1.4.11). --color-line is for cards and dividers only. */
+  --color-border-input: #8592a6; --color-border-input-hover: #64748b; --color-placeholder: #64748b; --color-badge-muted-text: #475569; --color-brand-on-tint: #43389a; --color-line: #E2E8F0;
   --color-brand: #6356C7; --color-brandh: #5144B5; --color-ok: #15803D; --color-warn: #B45309; --color-bad: #B91C1C; --color-info: #2563EB;
   --shadow-card: 0 1px 2px rgb(30 41 59 / .04), 0 1px 1px rgb(30 41 59 / .03);
   --shadow-pop: 0 18px 48px -12px rgb(30 41 59 / .28);
@@ -18,17 +20,17 @@ button, a, [role=button] { cursor: pointer; } button:disabled { cursor: not-allo
 h1, h2, h3 { text-wrap: balance; }
 .num { font-variant-numeric: tabular-nums; }
 .scroll { overflow-x: auto; scrollbar-width: thin; }
-.input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--color-line); border-radius: 10px; background: #fff; color: var(--color-ink); transition: border-color .15s, box-shadow .15s; }
+.input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--color-border-input); border-radius: 10px; background: #fff; color: var(--color-ink); transition: border-color .15s, box-shadow .15s; }
 textarea.input { min-height: 88px; resize: vertical; line-height: 1.5; }
-.input:hover { border-color: #CBD5E1; } .input:focus { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px rgb(200 182 255 / .45); }
+.input:hover { border-color: var(--color-border-input-hover); } .input:focus { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px rgb(200 182 255 / .45); }
 .input[aria-invalid=true] { border-color: var(--color-bad); }
-.input::placeholder { color: #7b8798; }
+.input::placeholder { color: var(--color-placeholder); opacity: 1; }
 select.input { appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
 .input.sm { min-height: 38px; padding-block: 6px; border-radius: 9px; }
 @media (pointer: coarse) { .input { font-size: 16px; } }
-@keyframes in { from { opacity: 0; transform: translateY(6px); } } @keyframes fade { from { opacity: 0; } } @keyframes slide { from { transform: translateX(-100%); } }
+@keyframes in { from { opacity: 0.92; transform: translateY(4px); } } @keyframes fade { from { opacity: 0; } } @keyframes slide { from { transform: translateX(-100%); } }
 @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } } @keyframes grow { from { width: 0; } } @keyframes sk { 50% { opacity: .45; } } @keyframes draw { from { stroke-dashoffset: 30; } }
-.anim-in { animation: in .22s ease-out; } .anim-fade { animation: fade .16s ease-out; } .anim-pop { animation: pop .18s ease-out; } .anim-slide { animation: slide .2s ease-out; } .anim-grow { animation: grow .6s cubic-bezier(.2,.7,.2,1); } .sk { animation: sk 1.2s ease-in-out infinite; background: #E8EDF4; border-radius: 8px; }
+.anim-in { animation: in .12s ease-out; } .anim-fade { animation: fade .16s ease-out; } .anim-pop { animation: pop .18s ease-out; } .anim-slide { animation: slide .2s ease-out; } .anim-grow { animation: grow .6s cubic-bezier(.2,.7,.2,1); } .sk { animation: sk 1.2s ease-in-out infinite; background: #E8EDF4; border-radius: 8px; }
 .check path { stroke-dasharray: 30; animation: draw .4s .1s ease-out backwards; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; } }
 

@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Every sample person has their own email and password. The passwords are in `demo-logins.json`, which is not committed; the code holds only salted hashes (`src/lib/creds.ts`). An administrator creates more logins under **Logins**. A list of every screen is under **Settings, Security and audit**, for administrators only.
+Every sample person has their own email and password. The passwords are in `demo-logins.json`, which is not committed; the code holds only salted hashes (`src/lib/creds.ts`). An administrator creates more logins under **Logins & roles**. A list of every screen is under **Settings, Security and audit**, for administrators only.
 
 Everyone has a **My profile** page: study, licence, work history, contact and emergency contact. Whoever manages staff logins can edit a profile and tick the safety checks. A senior therapist is named by their therapy, such as senior speech therapist. `src/ui/visual.tsx` holds the progress pictures; they use session records only and never score a therapist.
 
@@ -80,6 +80,7 @@ npm run build && npx vite preview --port 4173 &
 npm run test:e2e       # connected workflows
 npm run test:screens   # every screen at three widths (EXPLORE=1 for the explore version)
 npm run test:repeat    # nothing appears twice on a page
+npm run test:ux        # the UX and accessibility review: menus, focus, field errors, phone layout, notices
 ```
 
 ## Code

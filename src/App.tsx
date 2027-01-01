@@ -1,7 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { useRoute, swap } from './router'
 import { useApp, useAuthed, type App as Ctx, type Perm } from './lib/store'
-import { Button, Card, Empty, Overlays, Page, Skeleton } from './ui/kit'
+import { Button, Card, Empty, Overlays, Page } from './ui/kit'
 import { Shell } from './Shell'
 import { Denied } from './common'
 import { Activate, Forgot, Login, Onboarding, Reset } from './pages/auth'
@@ -45,13 +45,12 @@ function Gate({ kind, children }: { kind: 'child' | 'therapist' | 'centre'; chil
 const home = (a: Ctx) => !a.isAdmin ? 'my-dashboard' : a.can('records') ? 'dashboard' : a.can('schedule') ? 'calendar' : a.can('staff') ? 'users' : 'therapists'
 const refused = (r: R, a: Ctx) => r.who === 'owner' && !a.owner ? 'Only an administrator can open this page.' : r.who === 'admin' && !a.isAdmin ? 'This page is for the centre office.' : r.who === 'therapist' && a.isAdmin ? 'This page belongs to therapists. It shows only their own children.' : r.need && !a.can(r.need) ? 'Your login does not include this. Ask your administrator if you need it.' : ''
 function Inside() {
-  const app = useApp(), { name, params, hash } = useRoute(), [ready, setReady] = useState(false), r = ROUTES[name]
-  useEffect(() => { const t = setTimeout(() => setReady(true), 350); return () => clearTimeout(t) }, [])
+  const app = useApp(), { name, params, hash } = useRoute(), r = ROUTES[name]
   useEffect(() => { if (!name || name === 'home' || EXPLORE && (name in PUBLIC || name === 'reset-password')) swap(home(app)) }, [name, app])
   const el = !name || name === 'home' ? null : planned(name, params, app) ?? (!r ? <Page title="Page not found"><Card><Empty title="This link does not lead anywhere" action={<Button v="primary" to="home">Go to my dashboard</Button>} /></Card></Page> : refused(r, app) ? <Denied text={refused(r, app)} /> : !app.can('records') && /^session-(notes|goals|review)$/.test(name) ? <SessionPage key={params[0]} id={params[0]} /> : EXPLORE && ADDS[name] ? <Gate key={name + app.centreId} kind={ADDS[name]}>{r.el(params)}</Gate> : r.el(params))
   if (app.mustChange || name === 'reset-password' && !EXPLORE) return <Reset />
   // A parent may be looking at this one, so it has no menu, search or notifications.
   if (name === 'parent-view') return <ParentView key={params[0]} id={params[0]} />
-  return <Shell>{ready ? <Guard key={hash + app.user.id + app.centreId}><div key={name}>{el}</div></Guard> : <Skeleton />}</Shell>
+  return <Shell><Guard key={hash + app.user.id + app.centreId}><div key={name}>{el}</div></Guard></Shell>
 }
 export function App() { const uid = useAuthed(), { name, params } = useRoute(), pub = !EXPLORE && PUBLIC[name]; return <>{pub ? pub(params) : uid ? <Inside key={uid} /> : <Login />}<Overlays /></> }

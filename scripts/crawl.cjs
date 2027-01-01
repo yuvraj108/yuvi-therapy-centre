@@ -13,7 +13,7 @@ const PUB = ['login', 'forgot-password', 'activate'], MGR = 'dashboard centre-ov
     const ctx = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' }), p = await ctx.newPage(); let cur = ''
     p.on('console', m => m.type() === 'error' && bad.push(`${who} ${sz} ${cur}: ${m.text().slice(0, 200)}`)); p.on('pageerror', e => bad.push(`${who} ${sz} ${cur}: ${e.message.slice(0, 200)}`))
     await p.goto(BASE + (EXPLORE ? '/explore/' : '/#login')); await p.waitForTimeout(400)
-    if (EXPLORE) { await p.getByLabel('Look as').selectOption(WHO[who][1]); await p.waitForTimeout(400); routes = [...routes, 'plans', 'plans--child'] }
+    if (EXPLORE) { await p.getByLabel('View as').selectOption(WHO[who][1]); await p.waitForTimeout(400); routes = [...routes, 'plans', 'plans--child'] }
     if (who !== 'pub') { if (!EXPLORE) { await p.getByLabel('Email').first().fill(WHO[who][0]); await p.locator('input[type=password]').fill(LOGINS[WHO[who][1]]); await p.locator('button[type=submit]').click(); await p.waitForTimeout(1300)
       if (await p.locator('input[type=password]').count()) bad.push(`${who} could not sign in`) }
       // Find real record ids on the list pages, so screens that need one are opened too.
